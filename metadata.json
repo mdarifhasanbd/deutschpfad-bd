@@ -1,0 +1,6 @@
+{
+  "name": "DeutschPfad BD — German A1 to A2 Guide",
+  "description": "Structured German A1 to A2 learning studio for Bangladeshi learners with Bangla phonetic pronunciation, interactive grammar tables, vocabulary flashcards, and curated resources.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,805 @@
+import { GenderType } from './practice';
+
+export interface AudioLine {
+  id: string;
+  speaker: 'A' | 'B';
+  speakerLabel: string;
+  german: string;
+  phoneticBn: string;
+  subtitleBn: string;
+  subtitleEn: string;
+}
+
+export interface AudioVocabWord {
+  id: string;
+  article: GenderType;
+  word: string;
+  plural?: string;
+  phoneticBn: string;
+  meaningBn: string;
+  meaningEn: string;
+}
+
+export interface AudioLessonTrack {
+  id: string;
+  number: string;
+  level: 'A1' | 'A2';
+  phase: 'A1.1' | 'A1.2' | 'A2.1' | 'A2.2';
+  titleDe: string;
+  titleBn: string;
+  titleEn: string;
+  scenarioBn: string;
+  speakers: {
+    A: { name: string; voice: 'Kore' | 'Puck' | 'Zephyr' | 'Charon' };
+    B: { name: string; voice: 'Kore' | 'Puck' | 'Zephyr' | 'Charon' };
+  };
+  lines: AudioLine[];
+  vocabulary: AudioVocabWord[];
+}
+
+export interface OnlineAudioChannel {
+  id: string;
+  name: string;
+  level: string;
+  url: string;
+  descriptionBn: string;
+}
+
+export const AUDIO_LESSON_TRACKS: AudioLessonTrack[] = [
+  {
+    id: 'audio-01',
+    number: '01',
+    level: 'A1',
+    phase: 'A1.1',
+    titleDe: 'Hallo aus Bangladesch! — Im Deutschkurs',
+    titleBn: 'জার্মান ক্লাসে প্রথম পরিচয়',
+    titleEn: 'First Day in German Class',
+    scenarioBn:
+      'ঢাকার একটি জার্মান ভাষা ক্লাসে নতুন দুই শিক্ষার্থীর প্রথম পরিচয় ও কথোপকথন।',
+    speakers: {
+      A: { name: 'Lena', voice: 'Kore' },
+      B: { name: 'Arif', voice: 'Puck' },
+    },
+    lines: [
+      {
+        id: 'a1-1',
+        speaker: 'A',
+        speakerLabel: 'Lena',
+        german: 'Guten Morgen! Ich heiße Lena. Wie heißt du?',
+        phoneticBn: 'গুটেন মর্গেন! ইখ্‌ হাইসে লেনা। ভী হাইস্ট ডু?',
+        subtitleBn: 'শুভ সকাল! আমার নাম লেনা। তোমার নাম কী?',
+        subtitleEn: 'Good morning! My name is Lena. What is your name?',
+      },
+      {
+        id: 'a1-2',
+        speaker: 'B',
+        speakerLabel: 'Arif',
+        german: 'Guten Morgen, Lena! Ich bin Arif und komme aus Bangladesch.',
+        phoneticBn: 'গুটেন মর্গেন, লেনা! ইখ্‌ বিন আরিফ উন্ড কমে আউস বাংলাডেশ।',
+        subtitleBn: 'শুভ সকাল, লেনা! আমি আরিফ এবং বাংলাদেশ থেকে এসেছি।',
+        subtitleEn: 'Good morning, Lena! I am Arif and I come from Bangladesh.',
+      },
+      {
+        id: 'a1-3',
+        speaker: 'A',
+        speakerLabel: 'Lena',
+        german: 'Sehr schön! Wohnst du jetzt hier in Berlin oder in Dhaka?',
+        phoneticBn: 'যেয়ার শোয়েন! ভোন্‌স্ট ডু ইয়েৎস্ট হীয়ার ইন বের্লীন ওডার ইন ঢাকা?',
+        subtitleBn: 'খুব সুন্দর! তুমি কি এখন এখানে বার্লিনে থাকো নাকি ঢাকায়?',
+        subtitleEn: 'Very nice! Do you live here in Berlin now or in Dhaka?',
+      },
+      {
+        id: 'a1-4',
+        speaker: 'B',
+        speakerLabel: 'Arif',
+        german: 'Noch wohne ich in Dhaka, aber ich möchte bald in Deutschland studieren.',
+        phoneticBn: 'নখ্‌ ভোনে ইখ্‌ ইন ঢাকা, আবার ইখ্‌ ম্যেখ্‌টে বাল্ড ইন ডয়চলান্ড শ্টুডীরেন।',
+        subtitleBn: 'এখনো আমি ঢাকায় থাকি, তবে শীঘ্রই জার্মানিতে পড়াশোনা করতে চাই।',
+        subtitleEn: 'I still live in Dhaka, but I would like to study in Germany soon.',
+      },
+      {
+        id: 'a1-5',
+        speaker: 'A',
+        speakerLabel: 'Lena',
+        german: 'Toll! Sprichst du schon gut Deutsch?',
+        phoneticBn: 'টল! শ্প্রিখ্‌স্ট ডু শোন গুট ডয়চ?',
+        subtitleBn: 'দারুণ! তুমি কি ইতিমধ্যে ভালো জার্মান বলো?',
+        subtitleEn: 'Great! Do you already speak German well?',
+      },
+      {
+        id: 'a1-6',
+        speaker: 'B',
+        speakerLabel: 'Arif',
+        german: 'Ich spreche erst ein bisschen Deutsch, aber ich übe jeden Tag.',
+        phoneticBn: 'ইখ্‌ শ্প্রেখে এর্স্ট আইন বিস্‌খেন ডয়চ, আবার ইখ্‌ উইবে ইয়েডেন টাগ।',
+        subtitleBn: 'আমি মাত্র একটু একটু জার্মান বলি, তবে প্রতিদিন অনুশীলন করি।',
+        subtitleEn: 'I only speak a little German yet, but I practice every day.',
+      },
+    ],
+    vocabulary: [
+      {
+        id: 'av-01',
+        article: 'none',
+        word: 'heißen',
+        phoneticBn: 'হাইসেন',
+        meaningBn: 'নাম হওয়া (ডাকা)',
+        meaningEn: 'to be called / named',
+      },
+      {
+        id: 'av-02',
+        article: 'none',
+        word: 'wohnen',
+        phoneticBn: 'ভোনেন',
+        meaningBn: 'বসবাস করা',
+        meaningEn: 'to live / reside',
+      },
+      {
+        id: 'av-03',
+        article: 'none',
+        word: 'studieren',
+        phoneticBn: 'শ্টুডীরেন',
+        meaningBn: 'বিশ্ববিদ্যালয়ে পড়াশোনা করা',
+        meaningEn: 'to study (at university)',
+      },
+      {
+        id: 'av-04',
+        article: 'none',
+        word: 'ein bisschen',
+        phoneticBn: 'আইন বিস্‌খেন',
+        meaningBn: 'একটু / সামান্য',
+        meaningEn: 'a little bit',
+      },
+      {
+        id: 'av-05',
+        article: 'der',
+        word: 'Tag',
+        plural: 'die Tage',
+        phoneticBn: 'ডের টাগ',
+        meaningBn: 'দিন',
+        meaningEn: 'day',
+      },
+      {
+        id: 'av-06',
+        article: 'none',
+        word: 'üben',
+        phoneticBn: 'উইবেন',
+        meaningBn: 'অনুশীলন করা',
+        meaningEn: 'to practice',
+      },
+    ],
+  },
+  {
+    id: 'audio-02',
+    number: '02',
+    level: 'A1',
+    phase: 'A1.2',
+    titleDe: 'Einen Tee ohne Zucker — Im Café',
+    titleBn: 'ক্যাফেতে খাবার ও চা অর্ডার করা',
+    titleEn: 'Ordering Food & Tea at a Café',
+    scenarioBn:
+      'একটি জার্মান ক্যাফেতে ওয়েটারের সাথে খাবার অর্ডার করা এবং বিল পরিশোধের বাস্তব কথোপকথন।',
+    speakers: {
+      A: { name: 'Kellner', voice: 'Charon' },
+      B: { name: 'Nadia', voice: 'Kore' },
+    },
+    lines: [
+      {
+        id: 'a2-1',
+        speaker: 'A',
+        speakerLabel: 'Kellner',
+        german: 'Guten Tag! Was möchten Sie bestellen?',
+        phoneticBn: 'গুটেন টাগ! ভাস ম্যেখ্‌টেন জী বে-শ্টেলেন?',
+        subtitleBn: 'শুভ দিন! আপনি কী অর্ডার করতে চান?',
+        subtitleEn: 'Good day! What would you like to order?',
+      },
+      {
+        id: 'a2-2',
+        speaker: 'B',
+        speakerLabel: 'Nadia',
+        german: 'Ich hätte gern einen schwarzen Tee mit Milch, aber ohne Zucker.',
+        phoneticBn: 'ইখ্‌ হেটে গের্ন আইনেন শ্ভারৎসেন টে মিট মিল্‌খ্‌, আবার ওনে ৎসুকার।',
+        subtitleBn: 'আমি দুধসহ এক কাপ লাল চা নেব, তবে চিনি ছাড়া।',
+        subtitleEn: 'I would like a black tea with milk, but without sugar.',
+      },
+      {
+        id: 'a2-3',
+        speaker: 'A',
+        speakerLabel: 'Kellner',
+        german: 'Gern! Möchten Sie auch etwas zu essen, vielleicht ein Käsebrot?',
+        phoneticBn: 'গের্ন! ম্যেখ্‌টেন জী আউখ্‌ এট্‌ভাস ৎসু এসেন, ফীলাইখ্‌ট আইন কেজেব্রোট?',
+        subtitleBn: 'অবশ্যই! আপনি কি কিছু খেতেও চান, যেমন একটি চিজ স্যান্ডউইচ?',
+        subtitleEn: 'Gladly! Would you also like something to eat, maybe a cheese sandwich?',
+      },
+      {
+        id: 'a2-4',
+        speaker: 'B',
+        speakerLabel: 'Nadia',
+        german: 'Ja, bitte. Und noch ein Glas stilles Wasser.',
+        phoneticBn: 'ইয়া, বিটে। উন্ড নখ্‌ আইন গ্লাস শ্টিলেস ভাসার।',
+        subtitleBn: 'হ্যাঁ, দিন। আর সাথে এক গ্লাস সাধারণ (গ্যাস-ছাড়া) পানি।',
+        subtitleEn: 'Yes, please. And also a glass of still water.',
+      },
+      {
+        id: 'a2-5',
+        speaker: 'B',
+        speakerLabel: 'Nadia',
+        german: 'Entschuldigung, ich möchte zahlen. Was kostet das zusammen?',
+        phoneticBn: 'এন্ট-শুল্ডিগুং, ইখ্‌ ম্যেখ্‌টে ৎসালেন। ভাস কস্টেট দাস ৎসুজামেন?',
+        subtitleBn: 'মাফ করবেন, আমি বিল দিতে চাই। সব মিলিয়ে কত হলো?',
+        subtitleEn: 'Excuse me, I would like to pay. How much is it altogether?',
+      },
+      {
+        id: 'a2-6',
+        speaker: 'A',
+        speakerLabel: 'Kellner',
+        german: 'Das macht zusammen sieben Euro fünfzig. Zahlen Sie bar oder mit Karte?',
+        phoneticBn: 'দাস মাখ্‌ট ৎসুজামেন জীবেন অয়রো ফ্যুইনফ্‌ৎসিখ্‌। ৎসালেন জী বার ওডার মিট কার্টে?',
+        subtitleBn: 'সব মিলিয়ে সাত ইউরো পঞ্চাশ সেন্ট। আপনি কি নগদে দেবেন নাকি কার্ডে?',
+        subtitleEn: 'That comes to seven euros fifty altogether. Are you paying cash or by card?',
+      },
+    ],
+    vocabulary: [
+      {
+        id: 'av-07',
+        article: 'none',
+        word: 'bestellen',
+        phoneticBn: 'বে-শ্টেলেন',
+        meaningBn: 'অর্ডার দেওয়া',
+        meaningEn: 'to order',
+      },
+      {
+        id: 'av-08',
+        article: 'der',
+        word: 'Zucker',
+        phoneticBn: 'ডের ৎসুকার',
+        meaningBn: 'চিনি',
+        meaningEn: 'sugar',
+      },
+      {
+        id: 'av-09',
+        article: 'das',
+        word: 'Wasser (still)',
+        phoneticBn: 'দাস ভাসার (শ্টিল)',
+        meaningBn: 'গ্যাস ছাড়া সাধারণ পানি',
+        meaningEn: 'still / non-sparkling water',
+      },
+      {
+        id: 'av-10',
+        article: 'none',
+        word: 'zahlen',
+        phoneticBn: 'ৎসালেন',
+        meaningBn: 'টাকা পরিশোধ করা',
+        meaningEn: 'to pay',
+      },
+      {
+        id: 'av-11',
+        article: 'none',
+        word: 'zusammen',
+        phoneticBn: 'ৎসুজামেন',
+        meaningBn: 'একসাথে / সব মিলিয়ে',
+        meaningEn: 'together / altogether',
+      },
+      {
+        id: 'av-12',
+        article: 'die',
+        word: 'Karte',
+        plural: 'die Karten',
+        phoneticBn: 'ডী কার্টে',
+        meaningBn: 'কার্ড (ব্যাংক কার্ড)',
+        meaningEn: 'card',
+      },
+    ],
+  },
+  {
+    id: 'audio-03',
+    number: '03',
+    level: 'A1',
+    phase: 'A1.2',
+    titleDe: 'Wo ist der Hauptbahnhof? — Am Gleis',
+    titleBn: 'রেল স্টেশন ও ট্রেনের সময় জিজ্ঞেস করা',
+    titleEn: 'Asking Directions & Train Times',
+    scenarioBn:
+      'জার্মানিতে নতুন পৌঁছে প্রধান রেল স্টেশন (Hauptbahnhof) এবং ট্রেনের প্ল্যাটফর্ম খুঁজে বের করার কথোপকথন।',
+    speakers: {
+      A: { name: 'Reisender', voice: 'Puck' },
+      B: { name: 'Passantin', voice: 'Zephyr' },
+    },
+    lines: [
+      {
+        id: 'a3-1',
+        speaker: 'A',
+        speakerLabel: 'Reisender',
+        german: 'Entschuldigung, können Sie mir helfen? Wo ist der Hauptbahnhof?',
+        phoneticBn: 'এন্ট-শুল্ডিগুং, ক্যোনেন জী মীর হেল্‌ফেন? ভো ইস্ট ডের হাউপ্ট-বান-হোফ?',
+        subtitleBn: 'মাফ করবেন, আপনি কি আমাকে সাহায্য করতে পারেন? প্রধান রেল স্টেশন কোথায়?',
+        subtitleEn: 'Excuse me, can you help me? Where is the main train station?',
+      },
+      {
+        id: 'a3-2',
+        speaker: 'B',
+        speakerLabel: 'Passantin',
+        german: 'Gehen Sie hier geradeaus und dann an der Ampel links.',
+        phoneticBn: 'গে-এন জী হীয়ার গেরাডে-আউস উন্ড ডান আন ডের আম্পেল লিঙ্কস।',
+        subtitleBn: 'এখান দিয়ে সোজা যান এবং তারপর ট্রাফিক লাইটে বামে ঘুরুন।',
+        subtitleEn: 'Go straight ahead here and then turn left at the traffic light.',
+      },
+      {
+        id: 'a3-3',
+        speaker: 'A',
+        speakerLabel: 'Reisender',
+        german: 'Ist das weit zu Fuß, oder soll ich den Bus nehmen?',
+        phoneticBn: 'ইস্ট দাস ভাইট ৎসু ফুস, ওডার জল ইখ্‌ ডেন বুস নেমেন?',
+        subtitleBn: 'হেঁটে যাওয়া কি অনেক দূর, নাকি আমার বাস নেওয়া উচিত?',
+        subtitleEn: 'Is it far on foot, or should I take the bus?',
+      },
+      {
+        id: 'a3-4',
+        speaker: 'B',
+        speakerLabel: 'Passantin',
+        german: 'Nein, das ist ganz nah. Sie brauchen nur fünf Minuten.',
+        phoneticBn: 'নাইন, দাস ইস্ট গান্‌ৎস না। জী ব্রাউখেন নুয়ার ফ্যুইনফ্‌ মিনুটেন।',
+        subtitleBn: 'না, এটা একদম কাছে। আপনার মাত্র পাঁচ মিনিট লাগবে।',
+        subtitleEn: 'No, that is very close. You only need five minutes.',
+      },
+      {
+        id: 'a3-5',
+        speaker: 'A',
+        speakerLabel: 'Reisender',
+        german: 'Wann fährt der nächste Zug nach München ab?',
+        phoneticBn: 'ভান ফের্ট ডের নেখ্‌স্টে ৎসুগ নাখ্‌ ম্যুইনখেন আব?',
+        subtitleBn: 'মিউনিখের পরবর্তী ট্রেনটি কখন ছেড়ে যাবে?',
+        subtitleEn: 'When does the next train to Munich depart?',
+      },
+      {
+        id: 'a3-6',
+        speaker: 'B',
+        speakerLabel: 'Passantin',
+        german: 'Um halb zehn von Gleis vier. Gute Reise!',
+        phoneticBn: 'উম হাল্ব ৎসেন ফন গ্লাইস ফীয়ার। গুটে রাইযে!',
+        subtitleBn: 'সাড়ে নয়টায় ৪ নম্বর প্ল্যাটফর্ম থেকে। শুভ যাত্রা!',
+        subtitleEn: 'At 9:30 from platform four. Have a good trip!',
+      },
+    ],
+    vocabulary: [
+      {
+        id: 'av-13',
+        article: 'der',
+        word: 'Hauptbahnhof',
+        plural: 'die Hauptbahnhöfe',
+        phoneticBn: 'ডের হাউপ্ট-বান-হোফ',
+        meaningBn: 'প্রধান রেল স্টেশন',
+        meaningEn: 'main train station',
+      },
+      {
+        id: 'av-14',
+        article: 'none',
+        word: 'geradeaus',
+        phoneticBn: 'গেরাডে-আউস',
+        meaningBn: 'সোজা সামনের দিকে',
+        meaningEn: 'straight ahead',
+      },
+      {
+        id: 'av-15',
+        article: 'die',
+        word: 'Ampel',
+        plural: 'die Ampeln',
+        phoneticBn: 'ডী আম্পেল',
+        meaningBn: 'ট্রাফিক সিগন্যাল লাইট',
+        meaningEn: 'traffic light',
+      },
+      {
+        id: 'av-16',
+        article: 'none',
+        word: 'zu Fuß',
+        phoneticBn: 'ৎসু ফুস',
+        meaningBn: 'পায়ে হেঁটে',
+        meaningEn: 'on foot',
+      },
+      {
+        id: 'av-17',
+        article: 'das',
+        word: 'Gleis',
+        plural: 'die Gleise',
+        phoneticBn: 'দাস গ্লাইস',
+        meaningBn: 'রেল প্ল্যাটফর্ম / ট্র্যাক',
+        meaningEn: 'platform / track',
+      },
+      {
+        id: 'av-18',
+        article: 'none',
+        word: 'abfahren',
+        phoneticBn: 'আব-ফারেন',
+        meaningBn: 'ছেড়ে যাওয়া (যানবাহন)',
+        meaningEn: 'to depart',
+      },
+    ],
+  },
+  {
+    id: 'audio-04',
+    number: '04',
+    level: 'A2',
+    phase: 'A2.1',
+    titleDe: 'Mein Wochenende in Hamburg — Perfekt',
+    titleBn: 'সপ্তাহান্তের ভ্রমণের গল্প (অতীত কাল)',
+    titleEn: 'Talking About the Weekend (Perfekt)',
+    scenarioBn:
+      'দুই বন্ধুর মধ্যে গত সপ্তাহান্তের অভিজ্ঞতা নিয়ে A2 লেভেলের Perfekt (অতীত কাল) ভিত্তিক কথোপকথন।',
+    speakers: {
+      A: { name: 'Tobias', voice: 'Charon' },
+      B: { name: 'Rafi', voice: 'Puck' },
+    },
+    lines: [
+      {
+        id: 'a4-1',
+        speaker: 'A',
+        speakerLabel: 'Tobias',
+        german: 'Hallo Rafi! Was hast du am letzten Wochenende gemacht?',
+        phoneticBn: 'হালো রাফি! ভাস হাস্ট ডু আম লেৎসটেন ভখেন-এন্ডে গেমাখ্‌ট?',
+        subtitleBn: 'হ্যালো রাফি! গত সপ্তাহান্তে তুমি কী করেছো?',
+        subtitleEn: 'Hello Rafi! What did you do last weekend?',
+      },
+      {
+        id: 'a4-2',
+        speaker: 'B',
+        speakerLabel: 'Rafi',
+        german: 'Ich bin am Samstag mit dem Zug nach Hamburg gefahren.',
+        phoneticBn: 'ইখ্‌ বিন আম জামস্‌টাগ মিট ডেম ৎসুগ নাখ্‌ হাম্বুর্গ গেফারেন।',
+        subtitleBn: 'আমি শনিবার ট্রেনে করে হামবুর্গে গিয়েছিলাম।',
+        subtitleEn: 'I went to Hamburg by train on Saturday.',
+      },
+      {
+        id: 'a4-3',
+        speaker: 'A',
+        speakerLabel: 'Tobias',
+        german: 'Oh, wie war das Wetter dort? Hat es geregnet?',
+        phoneticBn: 'ও, ভী ভার দাস ভেটার ডর্ট? হাট এস গেরেগ্‌নেট?',
+        subtitleBn: 'বাহ, ওখানকার আবহাওয়া কেমন ছিল? বৃষ্টি কি হয়েছিল?',
+        subtitleEn: 'Oh, how was the weather there? Did it rain?',
+      },
+      {
+        id: 'a4-4',
+        speaker: 'B',
+        speakerLabel: 'Rafi',
+        german: 'Nein, zum Glück hat die Sonne geschienen. Wir haben viel fotografiert.',
+        phoneticBn: 'নাইন, ৎসুম গ্ল্যুইক হাট ডী জনে গেশীনেন। ভীর হাবেন ফীল ফটোগ্রাফীর্ট।',
+        subtitleBn: 'না, ভাগ্যক্রমে রোদ উঠেছিল। আমরা অনেক ছবি তুলেছি।',
+        subtitleEn: 'No, luckily the sun shone. We took many photos.',
+      },
+      {
+        id: 'a4-5',
+        speaker: 'A',
+        speakerLabel: 'Tobias',
+        german: 'Hast du auch am Hafen Fisch gegessen?',
+        phoneticBn: 'হাস্ট ডু আউখ্‌ আম হাফেন ফিশ গেগেসেন?',
+        subtitleBn: 'তুমি কি বন্দরের কাছে মাছও খেয়েছো?',
+        subtitleEn: 'Did you also eat fish at the harbor?',
+      },
+      {
+        id: 'a4-6',
+        speaker: 'B',
+        speakerLabel: 'Rafi',
+        german: 'Ja, das Essen war fantastisch, und am Sonntagabend bin ich zurückgekommen.',
+        phoneticBn: 'ইয়া, দাস এসেন ভার ফান্টাস্টিশ, উন্ড আম জন্টাগ-আবেন্ড বিন ইখ্‌ ৎসুর্যুইক-গেকমেন।',
+        subtitleBn: 'হ্যাঁ, খাবার অসাধারণ ছিল, আর রবিবার সন্ধ্যায় আমি ফিরে এসেছি।',
+        subtitleEn: 'Yes, the food was fantastic, and on Sunday evening I came back.',
+      },
+    ],
+    vocabulary: [
+      {
+        id: 'av-19',
+        article: 'das',
+        word: 'Wochenende',
+        plural: 'die Wochenenden',
+        phoneticBn: 'দাস ভখেন-এন্ডে',
+        meaningBn: 'সপ্তাহান্ত (শনি-রবি)',
+        meaningEn: 'weekend',
+      },
+      {
+        id: 'av-20',
+        article: 'das',
+        word: 'Wetter',
+        phoneticBn: 'দাস ভেটার',
+        meaningBn: 'আবহাওয়া',
+        meaningEn: 'weather',
+      },
+      {
+        id: 'av-21',
+        article: 'none',
+        word: 'zum Glück',
+        phoneticBn: 'ৎসুম গ্ল্যুইক',
+        meaningBn: 'ভাগ্যক্রমে / সৌভাগ্যবশত',
+        meaningEn: 'luckily / fortunately',
+      },
+      {
+        id: 'av-22',
+        article: 'der',
+        word: 'Hafen',
+        plural: 'die Häfen',
+        phoneticBn: 'ডের হাফেন',
+        meaningBn: 'বন্দর',
+        meaningEn: 'harbor / port',
+      },
+      {
+        id: 'av-23',
+        article: 'none',
+        word: 'zurückkommen (ist zurückgekommen)',
+        phoneticBn: 'ৎসুর্যুইক-কমেন',
+        meaningBn: 'ফিরে আসা',
+        meaningEn: 'to come back',
+      },
+    ],
+  },
+  {
+    id: 'audio-05',
+    number: '05',
+    level: 'A2',
+    phase: 'A2.2',
+    titleDe: 'Ein Termin beim Arzt — Gesundheit',
+    titleBn: 'ডাক্তারের অ্যাপয়েন্টমেন্ট নেওয়া',
+    titleEn: 'Making a Doctor Appointment',
+    scenarioBn:
+      'জ্বর ও মাথাব্যথার কারণে ক্লিনিকে ফোন করে অ্যাপয়েন্টমেন্ট নেওয়ার জরুরি কথোপকথন।',
+    speakers: {
+      A: { name: 'Praxis', voice: 'Kore' },
+      B: { name: 'Patientin', voice: 'Zephyr' },
+    },
+    lines: [
+      {
+        id: 'a5-1',
+        speaker: 'A',
+        speakerLabel: 'Praxis',
+        german: 'Arztpraxis Dr. Weber, guten Tag. Was kann ich für Sie tun?',
+        phoneticBn: 'আর্ট্‌স্ট-প্রাক্সিস ডক্টর ভেবার, গুটেন টাগ। ভাস কান ইখ্‌ ফ্যুইর জী টুন?',
+        subtitleBn: 'ডা. ভেবারের ক্লিনিক, শুভ দিন। আমি আপনার জন্য কী করতে পারি?',
+        subtitleEn: "Dr. Weber's clinic, good day. How can I help you?",
+      },
+      {
+        id: 'a5-2',
+        speaker: 'B',
+        speakerLabel: 'Patientin',
+        german: 'Guten Tag. Ich fühle mich seit gestern krank und brauche einen Termin.',
+        phoneticBn: 'গুটেন টাগ। ইখ্‌ ফ্যুইলে মিখ্‌ জাইট গেস্টার্ন ক্রাঙ্ক উন্ড ব্রাউখে আইনেন টের্মীন।',
+        subtitleBn: 'শুভ দিন। আমি গতকাল থেকে অসুস্থ বোধ করছি এবং একটি অ্যাপয়েন্টমেন্ট চাই।',
+        subtitleEn: 'Good day. I have felt sick since yesterday and need an appointment.',
+      },
+      {
+        id: 'a5-3',
+        speaker: 'A',
+        speakerLabel: 'Praxis',
+        german: 'Welche Beschwerden haben Sie genau?',
+        phoneticBn: 'ভেল্‌খে বে-শ্ভের্ডেন হাবেন জী গেনাউ?',
+        subtitleBn: 'আপনার ঠিক কী ধরনের শারীরিক সমস্যা হচ্ছে?',
+        subtitleEn: 'What symptoms do you have exactly?',
+      },
+      {
+        id: 'a5-4',
+        speaker: 'B',
+        speakerLabel: 'Patientin',
+        german: 'Ich habe starke Halsschmerzen, Husten und ein bisschen Fieber.',
+        phoneticBn: 'ইখ্‌ হাবে শ্টার্কে হাল্‌স-শ্মেরৎসেন, হুসটেন উন্ড আইন বিস্‌খেন ফীবার।',
+        subtitleBn: 'আমার তীব্র গলাব্যথা, কাশি এবং হালকা জ্বর আছে।',
+        subtitleEn: 'I have a strong sore throat, a cough, and a slight fever.',
+      },
+      {
+        id: 'a5-5',
+        speaker: 'A',
+        speakerLabel: 'Praxis',
+        german: 'Können Sie heute Nachmittag um fünfzehn Uhr dreißig vorbeikommen?',
+        phoneticBn: 'ক্যোনেন জী হয়টে নাখ্‌মিটাগ উম ফ্যুইনফ্‌ৎসেন উর ড্রাইসিখ্‌ ফোরবাই-কমেন?',
+        subtitleBn: 'আপনি কি আজ বিকেল ৩:৩০ টায় আসতে পারবেন?',
+        subtitleEn: 'Can you come by this afternoon at 3:30 PM?',
+      },
+      {
+        id: 'a5-6',
+        speaker: 'B',
+        speakerLabel: 'Patientin',
+        german: 'Ja, das passt mir gut. Soll ich meine Versichertenkarte mitbringen?',
+        phoneticBn: 'ইয়া, দাস পাস্‌ট মীর গুট। জল ইখ্‌ মাইনে ফের-জিখার্টেন-কার্টে মিট-ব্রিঙ্গেন?',
+        subtitleBn: 'হ্যাঁ, সময়টা আমার জন্য ঠিক আছে। আমি কি আমার ইন্স্যুরেন্স কার্ড সাথে আনবো?',
+        subtitleEn: 'Yes, that suits me well. Should I bring my health insurance card?',
+      },
+    ],
+    vocabulary: [
+      {
+        id: 'av-24',
+        article: 'der',
+        word: 'Termin',
+        plural: 'die Termine',
+        phoneticBn: 'ডের টের্মীন',
+        meaningBn: 'নির্ধারিত সাক্ষাৎ / অ্যাপয়েন্টমেন্ট',
+        meaningEn: 'appointment',
+      },
+      {
+        id: 'av-25',
+        article: 'die',
+        word: 'Beschwerden (Plural)',
+        phoneticBn: 'ডী বে-শ্ভের্ডেন',
+        meaningBn: 'রোগের লক্ষণ / অসুবিধা',
+        meaningEn: 'symptoms / complaints',
+      },
+      {
+        id: 'av-26',
+        article: 'die',
+        word: 'Halsschmerzen',
+        phoneticBn: 'ডী হাল্‌স-শ্মেরৎসেন',
+        meaningBn: 'গলাব্যথা',
+        meaningEn: 'sore throat',
+      },
+      {
+        id: 'av-27',
+        article: 'das',
+        word: 'Fieber',
+        phoneticBn: 'দাস ফীবার',
+        meaningBn: 'জ্বর',
+        meaningEn: 'fever',
+      },
+      {
+        id: 'av-28',
+        article: 'none',
+        word: 'mitbringen',
+        phoneticBn: 'মিট-ব্রিঙ্গেন',
+        meaningBn: 'সাথে নিয়ে আসা',
+        meaningEn: 'to bring along',
+      },
+    ],
+  },
+  {
+    id: 'audio-06',
+    number: '06',
+    level: 'A2',
+    phase: 'A2.2',
+    titleDe: 'Warum lernst du Deutsch? — Nebensätze',
+    titleBn: 'জার্মান শেখার উদ্দেশ্য ও ভবিষ্যৎ পরিকল্পনা',
+    titleEn: 'Why Study in Germany? (weil, dass, wenn)',
+    scenarioBn:
+      'weil, dass এবং wenn ব্যবহার করে জটিল বাক্যে নিজের লক্ষ্য ও অভিজ্ঞতা বলার A2 অনুশীলন।',
+    speakers: {
+      A: { name: 'Julia', voice: 'Kore' },
+      B: { name: 'Tariq', voice: 'Puck' },
+    },
+    lines: [
+      {
+        id: 'a6-1',
+        speaker: 'A',
+        speakerLabel: 'Julia',
+        german: 'Sag mal Tariq, warum lernst du so fleißig Deutsch?',
+        phoneticBn: 'জাগ মাল তারিক, ভারুম লের্নস্ট ডু জো ফ্লাইসিখ্‌ ডয়চ?',
+        subtitleBn: 'বলো তো তারিক, তুমি এত মনোযোগ দিয়ে জার্মান শিখছো কেন?',
+        subtitleEn: 'Tell me Tariq, why are you learning German so diligently?',
+      },
+      {
+        id: 'a6-2',
+        speaker: 'B',
+        speakerLabel: 'Tariq',
+        german: 'Ich lerne Deutsch, weil ich ab Oktober in Aachen Maschinenbau studiere.',
+        phoneticBn: 'ইখ্‌ লেরনে ডয়চ, ভাইল ইখ্‌ আব অক্টবার ইন আখেন মাশীনেনবাউ শ্টুডীরে।',
+        subtitleBn: 'আমি জার্মান শিখছি, কারণ অক্টোবর থেকে আমি আখেন-এ মেকানিক্যাল ইঞ্জিনিয়ারিং পড়বো।',
+        subtitleEn: 'I am learning German because I am studying mechanical engineering in Aachen from October.',
+      },
+      {
+        id: 'a6-3',
+        speaker: 'A',
+        speakerLabel: 'Julia',
+        german: 'Das klingt spannend! Hast du schon ein Zimmer gefunden?',
+        phoneticBn: 'দাস ক্লিঙ্‌ট শ্পানেন্ড! হাস্ট ডু শোন আইন ৎসিমার গেফুন্ডেন?',
+        subtitleBn: 'দারুণ শোনাচ্ছে! তুমি কি ইতিমধ্যে কোনো রুম খুঁজে পেয়েছো?',
+        subtitleEn: 'That sounds exciting! Have you already found a room?',
+      },
+      {
+        id: 'a6-4',
+        speaker: 'B',
+        speakerLabel: 'Tariq',
+        german: 'Noch nicht, aber ich hoffe, dass ich bald eine günstige WG finde.',
+        phoneticBn: 'নখ্‌ নিখ্‌ট, আবার ইখ্‌ হফে, দাস ইখ্‌ বাল্ড আইনে গ্যুইনসটিগে ভে-গে ফিন্ডে।',
+        subtitleBn: 'এখনো পাইনি, তবে আশা করছি যে আমি শীঘ্রই একটি সাশ্রয়ী শেয়ার্ড ফ্ল্যাট (WG) পাবো।',
+        subtitleEn: 'Not yet, but I hope that I will find an affordable shared flat soon.',
+      },
+      {
+        id: 'a6-5',
+        speaker: 'A',
+        speakerLabel: 'Julia',
+        german: 'Wenn du Hilfe bei der Bewerbung brauchst, sag mir einfach Bescheid.',
+        phoneticBn: 'ভেন ডু হিল্‌ফে বাই ডের বে-ভের্বুং ব্রাউখ্‌স্ট, জাগ মীর আইনফাখ্‌ বেশাইড।',
+        subtitleBn: 'যদি আবেদনে তোমার কোনো সাহায্যের দরকার হয়, শুধু আমাকে জানিও।',
+        subtitleEn: 'If you need help with the application, just let me know.',
+      },
+      {
+        id: 'a6-6',
+        speaker: 'B',
+        speakerLabel: 'Tariq',
+        german: 'Vielen Dank! Ich glaube, dass die Vorbereitung mir sehr hilft.',
+        phoneticBn: 'ফীলেন ডাঙ্ক! ইখ্‌ গ্লাউবে, দাস ডী ফোর-বেরাইটুং মীর যেয়ার হিল্‌ফ্‌ট।',
+        subtitleBn: 'অনেক ধন্যবাদ! আমি মনে করি যে এই প্রস্তুতি আমাকে অনেক সাহায্য করছে।',
+        subtitleEn: 'Thank you very much! I believe that the preparation helps me a lot.',
+      },
+    ],
+    vocabulary: [
+      {
+        id: 'av-29',
+        article: 'none',
+        word: 'fleißig',
+        phoneticBn: 'ফ্লাইসিখ্‌',
+        meaningBn: 'পরিশ্রমী / মনোযোগী',
+        meaningEn: 'diligent / hardworking',
+      },
+      {
+        id: 'av-30',
+        article: 'die',
+        word: 'WG (Wohngemeinschaft)',
+        plural: 'die WGs',
+        phoneticBn: 'ডী ভে-গে',
+        meaningBn: 'শেয়ার্ড স্টুডেন্ট ফ্ল্যাট',
+        meaningEn: 'shared apartment',
+      },
+      {
+        id: 'av-31',
+        article: 'none',
+        word: 'günstig',
+        phoneticBn: 'গ্যুইনসটিখ্‌',
+        meaningBn: 'সাশ্রয়ী / কম দামী',
+        meaningEn: 'affordable / cheap',
+      },
+      {
+        id: 'av-32',
+        article: 'die',
+        word: 'Bewerbung',
+        plural: 'die Bewerbungen',
+        phoneticBn: 'ডী বে-ভের্বুং',
+        meaningBn: 'আবেদনপত্র',
+        meaningEn: 'application',
+      },
+      {
+        id: 'av-33',
+        article: 'none',
+        word: 'Bescheid sagen',
+        phoneticBn: 'বেশাইড জাগেন',
+        meaningBn: 'জানানো / অবহিত করা',
+        meaningEn: 'to let someone know',
+      },
+      {
+        id: 'av-34',
+        article: 'die',
+        word: 'Vorbereitung',
+        plural: 'die Vorbereitungen',
+        phoneticBn: 'ডী ফোর-বেরাইটুং',
+        meaningBn: 'প্রস্তুতি',
+        meaningEn: 'preparation',
+      },
+    ],
+  },
+];
+
+export const ONLINE_AUDIO_CHANNELS: OnlineAudioChannel[] = [
+  {
+    id: 'dw-nicos-audio',
+    name: 'DW Nicos Weg Audio & Video (A1–A2)',
+    level: 'A1 & A2',
+    url: 'https://learngerman.dw.com/en/nicos-weg/c-36519789',
+    descriptionBn:
+      'Deutsche Welle-এর সম্পূর্ণ ফ্রি গল্পভিত্তিক অডিও ও ভিডিও সিরিজ, সাথে ইন্টারঅ্যাক্টিভ স্ক্রিপ্ট ও শব্দভান্ডার।',
+  },
+  {
+    id: 'dw-langsam',
+    name: 'DW Langsam gesprochene Nachrichten',
+    level: 'A2+ / B1',
+    url: 'https://learngerman.dw.com/en/langsam-gesprochene-nachrichten/s-60040332',
+    descriptionBn:
+      'প্রতিদিন ধীর ও পরিষ্কার জার্মান উচ্চারণে বিশ্ব সংবাদ শোনার অডিও ও সম্পূর্ণ ট্রান্সক্রিপ্ট।',
+  },
+  {
+    id: 'goethe-hoeren',
+    name: 'Goethe-Institut Hören Audio Samples',
+    level: 'A1 & A2 Exam',
+    url: 'https://www.goethe.de/en/spr/ueb.html',
+    descriptionBn:
+      'Goethe A1 ও A2 পরীক্ষার আসল লিসেনিং (Hören) অডিও ফাইল ডাউনলোড ও অনুশীলনের অফিশিয়াল পাতা।',
+  },
+  {
+    id: 'easy-german-podcast',
+    name: 'Easy German Podcast (Spotify / Web)',
+    level: 'A2–B2',
+    url: 'https://www.easygerman.org/podcast',
+    descriptionBn:
+      'দৈনন্দিন জীবন ও জার্মান সংস্কৃতি নিয়ে দুই নেটিভ স্পিকারের স্বাভাবিক কথোপকথন ও ভোকাবুলারি ব্যাখ্যা।',
+  },
+];

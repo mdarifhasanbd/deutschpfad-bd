@@ -1,0 +1,8 @@
+{
+  "appId": "com.deutschpfad.bd",
+  "appName": "DeutschPfad BD",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}
