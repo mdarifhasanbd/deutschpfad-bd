@@ -1,0 +1,90 @@
+name: Build Android APK (DeutschPfad BD)
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Optional Published Cloud Run URL (for Audio TTS & Speech Accuracy inside APK)'
+        required: false
+        default: ''
+
+jobs:
+  build-apk:
+    name: Build DeutschPfad BD APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install npm dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Build web bundle
+        env:
+          VITE_API_BASE_URL: ${{ inputs.api_base_url || vars.API_BASE_URL || '' }}
+        run: npm run build
+
+      - name: Initialize Capacitor Android project
+        run: |
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+          node -e '
+            const fs = require("fs");
+            const manifestPath = "android/app/src/main/AndroidManifest.xml";
+            let xml = fs.readFileSync(manifestPath, "utf8");
+            const perms = [
+              "android.permission.RECORD_AUDIO",
+              "android.permission.MODIFY_AUDIO_SETTINGS"
+            ];
+            for (const p of perms) {
+              if (!xml.includes(p)) {
+                xml = xml.replace(
+                  "<uses-permission android:name=\"android.permission.INTERNET\" />",
+                  "<uses-permission android:name=\"android.permission.INTERNET\" />\n    <uses-permission android:name=\"" + p + "\" />"
+                );
+              }
+            }
+            fs.writeFileSync(manifestPath, xml);
+          '
+          npx cap sync android
+
+      - name: Build Debug APK with Gradle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Prepare APK artifact
+        run: |
+          mkdir -p release-apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-apk/DeutschPfad-BD-A1-A2.apk
+
+      - name: Upload DeutschPfad BD APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeutschPfad-BD-A1-A2-APK
+          path: release-apk/DeutschPfad-BD-A1-A2.apk
+          retention-days: 30
