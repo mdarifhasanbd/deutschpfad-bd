@@ -1,18 +1,25 @@
-name: Build Android APK (DeutschPfad BD)
+name: Deploy to GitHub Pages (DeutschPfad BD)
 
 on:
   push:
     branches: [main, master]
   workflow_dispatch:
-    inputs:
-      api_base_url:
-        description: 'Optional Published Cloud Run URL (for Audio TTS & Speech Accuracy inside APK)'
-        required: false
-        default: ''
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
-  build-apk:
-    name: Build DeutschPfad BD APK
+  build-and-deploy-pages:
+    name: Build & Deploy GitHub Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
 
     steps:
@@ -24,21 +31,9 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Set up Java 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-
-      - name: Configure Android SDK & Licenses
-        run: |
-          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
-          SDKMANAGER=$(find "$SDK_DIR" -name sdkmanager -type f 2>/dev/null | head -n 1)
-          if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-          fi
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
 
       - name: Install npm dependencies
         run: |
@@ -48,205 +43,18 @@ jobs:
             npm install --legacy-peer-deps
           fi
 
-      - name: Build web bundle
+      - name: Build production bundle for GitHub Pages
         env:
-          VITE_API_BASE_URL: ${{ inputs.api_base_url || vars.API_BASE_URL || '' }}
-        run: npm run build
-
-      - name: Initialize Capacitor Android project
+          VITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
         run: |
-          rm -f dist/sw.js dist/workbox-*.js
-          if [ ! -d android ]; then
-            npx cap add android
-          fi
-          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
-          node -e '
-            const fs = require("fs");
-            const gradlePath = "android/app/build.gradle";
-            let gradle = fs.readFileSync(gradlePath, "utf8");
-            const runNum = process.env.GITHUB_RUN_NUMBER || "2";
-            gradle = gradle.replace(/versionCode\s+\d+/, "versionCode " + runNum);
-            gradle = gradle.replace(/versionName\s+"[^"]+"/, "versionName \"1.0." + runNum + "\"");
-            fs.writeFileSync(gradlePath, gradle);
-          '
-          node -e '
-            const fs = require("fs");
-            const manifestPath = "android/app/src/main/AndroidManifest.xml";
-            let xml = fs.readFileSync(manifestPath, "utf8");
-            const perms = [
-              "android.permission.RECORD_AUDIO",
-              "android.permission.MODIFY_AUDIO_SETTINGS"
-            ];
-            for (const p of perms) {
-              if (!xml.includes(p)) {
-                xml = xml.replace(
-                  "<uses-permission android:name=\"android.permission.INTERNET\" />",
-                  "<uses-permission android:name=\"android.permission.INTERNET\" />\n    <uses-permission android:name=\"" + p + "\" />"
-                );
-              }
-            }
-            if (!xml.includes("android.intent.action.TTS_SERVICE")) {
-              xml = xml.replace(
-                "</manifest>",
-                "    <queries>\n        <intent>\n            <action android:name=\"android.intent.action.TTS_SERVICE\" />\n        </intent>\n    </queries>\n</manifest>"
-              );
-            }
-            fs.writeFileSync(manifestPath, xml);
-          '
-          MAIN_ACTIVITY=$(find android/app/src/main/java -name MainActivity.java | head -n 1)
-          cat << 'EOF' > "$MAIN_ACTIVITY"
-          package com.deutschpfad.bd;
+          npm run build
+          cp dist/index.html dist/404.html
 
-          import android.media.AudioAttributes;
-          import android.os.Bundle;
-          import android.speech.tts.TextToSpeech;
-          import android.speech.tts.UtteranceProgressListener;
-          import android.webkit.JavascriptInterface;
-          import android.webkit.WebView;
-          import androidx.activity.EdgeToEdge;
-          import com.getcapacitor.BridgeActivity;
-          import java.util.Locale;
-          import java.util.concurrent.atomic.AtomicBoolean;
-
-          public class MainActivity extends BridgeActivity {
-              private TextToSpeech tts;
-              private final AtomicBoolean ttsReady = new AtomicBoolean(false);
-
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  EdgeToEdge.enable(this);
-
-                  tts = new TextToSpeech(getApplicationContext(), status -> {
-                      if (status == TextToSpeech.SUCCESS) {
-                          tts.setAudioAttributes(new AudioAttributes.Builder()
-                              .setUsage(AudioAttributes.USAGE_MEDIA)
-                              .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                              .build());
-                          int res = tts.setLanguage(Locale.GERMANY);
-                          if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
-                              int fallbackRes = tts.setLanguage(Locale.GERMAN);
-                              ttsReady.set(fallbackRes != TextToSpeech.LANG_NOT_SUPPORTED);
-                          } else {
-                              ttsReady.set(true);
-                          }
-                      } else {
-                          ttsReady.set(false);
-                      }
-                  });
-
-                  tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                      @Override
-                      public void onStart(String utteranceId) {}
-
-                      @Override
-                      public void onDone(String utteranceId) {
-                          notifyJsEnd(utteranceId, true);
-                      }
-
-                      @Override
-                      public void onError(String utteranceId) {
-                          notifyJsEnd(utteranceId, false);
-                      }
-
-                      @Override
-                      public void onError(String utteranceId, int errorCode) {
-                          notifyJsEnd(utteranceId, false);
-                      }
-                  });
-
-                  if (getBridge() != null && getBridge().getWebView() != null) {
-                      WebView webView = getBridge().getWebView();
-                      webView.clearCache(true);
-                      webView.addJavascriptInterface(new NativeTTSBridge(), "AndroidNativeTTS");
-                  }
-              }
-
-              private void notifyJsEnd(String utteranceId, boolean ok) {
-                  if (getBridge() == null || getBridge().getWebView() == null) return;
-                  final WebView webView = getBridge().getWebView();
-                  final String safeId = utteranceId == null ? "" : utteranceId.replace("'", "");
-                  webView.post(() -> webView.evaluateJavascript(
-                      "window.__onAndroidTTSEnd && window.__onAndroidTTSEnd('" + safeId + "', " + ok + ");",
-                      null
-                  ));
-              }
-
-              private class NativeTTSBridge {
-                  @JavascriptInterface
-                  public boolean isReady() {
-                      return tts != null && ttsReady.get();
-                  }
-
-                  @JavascriptInterface
-                  public boolean speak(String text, float rate, String utteranceId) {
-                      if (tts == null || !ttsReady.get() || text == null || text.trim().isEmpty()) {
-                          return false;
-                      }
-                      try {
-                          float clampedRate = Math.max(0.5f, Math.min(2.0f, rate));
-                          tts.setSpeechRate(clampedRate);
-                          int result = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId);
-                          return result == TextToSpeech.SUCCESS;
-                      } catch (Exception e) {
-                          return false;
-                      }
-                  }
-
-                  @JavascriptInterface
-                  public void stop() {
-                      if (tts != null) {
-                          try {
-                              tts.stop();
-                          } catch (Exception ignored) {}
-                      }
-                  }
-              }
-
-              @Override
-              public void onDestroy() {
-                  if (tts != null) {
-                      try {
-                          tts.stop();
-                          tts.shutdown();
-                      } catch (Exception ignored) {}
-                  }
-                  super.onDestroy();
-              }
-          }
-          EOF
-          if [ -f public/pwa-512x512.png ] && [ -f public/pwa-maskable-512x512.png ]; then
-            if ! command -v convert >/dev/null 2>&1; then
-              sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
-            fi
-            RES_DIR="android/app/src/main/res"
-            declare -A LAUNCHER_SIZES=( ["mdpi"]=48 ["hdpi"]=72 ["xhdpi"]=96 ["xxhdpi"]=144 ["xxxhdpi"]=192 )
-            declare -A FOREGROUND_SIZES=( ["mdpi"]=108 ["hdpi"]=162 ["xhdpi"]=216 ["xxhdpi"]=324 ["xxxhdpi"]=432 )
-            for DENSITY in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-              L_SIZE=${LAUNCHER_SIZES[$DENSITY]}
-              F_SIZE=${FOREGROUND_SIZES[$DENSITY]}
-              mkdir -p "$RES_DIR/mipmap-$DENSITY"
-              convert public/pwa-512x512.png -resize "${L_SIZE}x${L_SIZE}" "PNG32:$RES_DIR/mipmap-$DENSITY/ic_launcher.png"
-              convert public/pwa-512x512.png -resize "${L_SIZE}x${L_SIZE}" "PNG32:$RES_DIR/mipmap-$DENSITY/ic_launcher_round.png"
-              convert public/pwa-maskable-512x512.png -resize "${F_SIZE}x${F_SIZE}" "PNG32:$RES_DIR/mipmap-$DENSITY/ic_launcher_foreground.png"
-            done
-          fi
-          npx cap sync android
-
-      - name: Build Debug APK with Gradle
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - name: Prepare APK artifact
-        run: |
-          mkdir -p release-apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk release-apk/DeutschPfad-BD-A1-A2.apk
-
-      - name: Upload DeutschPfad BD APK
-        uses: actions/upload-artifact@v4
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
         with:
-          name: DeutschPfad-BD-A1-A2-APK
-          path: release-apk/DeutschPfad-BD-A1-A2.apk
-          retention-days: 30
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
