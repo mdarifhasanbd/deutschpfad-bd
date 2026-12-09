@@ -252,6 +252,13 @@ export default function PronunciationChecker({
             }),
           });
 
+          const contentType = response.headers.get('content-type') || '';
+          if (!contentType.includes('application/json')) {
+            throw new Error(
+              'উচ্চারণ যাচাইয়ের AI সার্ভারটি এই লিংকে সংযুক্ত নেই। অনলাইন অ্যাপ বা সংযুক্ত ব্যাকএন্ড ব্যবহার করুন।'
+            );
+          }
+
           const data = await response.json();
           if (!response.ok) {
             throw new Error(data?.error || 'Evaluation failed.');

@@ -8,6 +8,7 @@ import AudioStudio from './components/AudioStudio';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { LESSONS } from './data/lessons';
 import { VOCABULARY_BANK, QUIZ_QUESTIONS } from './data/practice';
+import heroStudyDeskImg from './assets/images/hero_german_study_desk_1795962587313.jpg';
 
 type ActiveTab = 'lessons' | 'audio' | 'pronunciation' | 'practice' | 'resources';
 
@@ -281,7 +282,7 @@ export default function App() {
             <div className="lg:col-span-5 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 min-h-[240px]">
               {!heroImgFailed ? (
                 <img
-                  src="/src/assets/images/hero_german_study_desk_1795962587313.jpg"
+                  src={heroStudyDeskImg}
                   alt="Minimalist German study desk with grammar notebook beside a sunny window"
                   referrerPolicy="no-referrer"
                   onError={() => setHeroImgFailed(true)}
