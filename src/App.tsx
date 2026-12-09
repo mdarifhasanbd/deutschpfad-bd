@@ -5,11 +5,7 @@ import PronunciationLab from './components/PronunciationLab';
 import GrammarPractice, { PracticeSubMode } from './components/GrammarPractice';
 import ResourcesTips from './components/ResourcesTips';
 import AudioStudio from './components/AudioStudio';
-import {
-  PWAInstallButton,
-  OfflineIndicator,
-  DownloadProjectZipButton,
-} from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/PWAInstallButton';
 import { LESSONS } from './data/lessons';
 import { VOCABULARY_BANK, QUIZ_QUESTIONS } from './data/practice';
 
@@ -278,8 +274,6 @@ export default function App() {
                 >
                   Check Pronunciation
                 </button>
-                <PWAInstallButton />
-                <DownloadProjectZipButton />
               </div>
             </div>
 
@@ -420,7 +414,6 @@ export default function App() {
             >
               Official Links
             </button>
-            <DownloadProjectZipButton variant="link" />
           </div>
         </div>
       </footer>

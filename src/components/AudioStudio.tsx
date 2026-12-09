@@ -18,7 +18,7 @@ import {
   AudioLessonTrack,
 } from '../data/audioLessons';
 import { GenderType } from '../data/practice';
-import { fetchGermanStudioAudioUrl, speakGerman } from './speech';
+import { fetchGermanStudioAudioUrl, speakGerman, stopGermanSpeech } from './speech';
 import PronunciationChecker from './PronunciationChecker';
 
 type SubtitleMode = 'both' | 'bn' | 'en' | 'off';
@@ -66,6 +66,7 @@ export default function AudioStudio({
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const playAllRef = useRef<boolean>(false);
+  const stoppedByUserRef = useRef<boolean>(false);
   const speechRateRef = useRef<number>(speechRate);
   const trackRef = useRef<AudioLessonTrack>(AUDIO_LESSON_TRACKS[0]);
 
@@ -93,10 +94,12 @@ export default function AudioStudio({
   }, [activeTrack]);
 
   const stopPlayback = () => {
+    stoppedByUserRef.current = true;
     playAllRef.current = false;
     setIsPlayingAll(false);
     setIsAudioPlaying(false);
     setIsLoadingAudio(false);
+    stopGermanSpeech();
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
@@ -133,6 +136,7 @@ export default function AudioStudio({
     }
 
     setAudioError(null);
+    stoppedByUserRef.current = false;
     setActiveLineIdx(lineIndex);
     playAllRef.current = continueSequence;
     setIsPlayingAll(continueSequence);
@@ -178,16 +182,38 @@ export default function AudioStudio({
       setIsLoadingAudio(false);
       setIsAudioPlaying(true);
       await audio.play();
-    } catch (err: unknown) {
+    } catch {
+      // Fallback to native Android TextToSpeech (in APK) or browser Web Speech API
+      // when Studio audio backend is unreachable (e.g. GitHub Pages / offline APK).
       setIsLoadingAudio(false);
+      if (trackRef.current.id !== track.id || (continueSequence && !playAllRef.current)) {
+        stopPlayback();
+        return;
+      }
+
+      setIsAudioPlaying(true);
+      const spokenOk = await speakGerman(line.german, speechRateRef.current, {
+        skipStudioFallback: true,
+      });
       setIsAudioPlaying(false);
-      playAllRef.current = false;
-      setIsPlayingAll(false);
-      setAudioError(
-        err instanceof Error
-          ? err.message
-          : 'জার্মান অডিও লোড করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
-      );
+
+      if (!spokenOk) {
+        playAllRef.current = false;
+        setIsPlayingAll(false);
+        if (!stoppedByUserRef.current) {
+          setAudioError(
+            'ফোনে German ভয়েস চালু না থাকায় অডিও বাজেনি। Settings → Text-to-speech থেকে Google Speech (German) চালু করুন।'
+          );
+        }
+        return;
+      }
+
+      if (playAllRef.current && lineIndex + 1 < track.lines.length) {
+        playLineAtIndex(track, lineIndex + 1, true);
+      } else {
+        playAllRef.current = false;
+        setIsPlayingAll(false);
+      }
     }
   };
 

@@ -79,6 +79,7 @@ export default function PronunciationChecker({
   const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
   const [result, setResult] = useState<PronunciationEvaluation | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isHearingRef, setIsHearingRef] = useState(false);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -287,6 +288,20 @@ export default function PronunciationChecker({
     audio.play().catch(() => {});
   };
 
+  const handleHearReference = async () => {
+    if (isHearingRef) return;
+    setErrorMsg(null);
+    setIsHearingRef(true);
+    const ok = await speakGerman(targetText, speechRate);
+    setIsHearingRef(false);
+    if (!ok) {
+      setStatus('error');
+      setErrorMsg(
+        'ফোনে German ভয়েস পাওয়া যায়নি। ফোনের Settings → Text-to-speech থেকে Google Speech (German) চালু করুন।'
+      );
+    }
+  };
+
   const verdictMeta = result ? getVerdictMeta(result.verdict, result.accuracyScore) : null;
 
   return (
@@ -316,10 +331,15 @@ export default function PronunciationChecker({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => speakGerman(targetText, speechRate)}
-            className="min-h-[36px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={handleHearReference}
+            disabled={isHearingRef}
+            className={`min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 ${
+              isHearingRef
+                ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'
+                : 'text-slate-700 bg-white border-slate-200 hover:bg-slate-50'
+            }`}
           >
-            Hear Reference
+            {isHearingRef ? 'Speaking...' : 'Hear Reference'}
           </button>
 
           {status === 'recording' ? (
