@@ -3,6 +3,8 @@ export interface RecordedAudio {
   mimeType: string;
   playbackUrl: string;
   durationSec: number;
+  rmsLevel?: number;
+  peakAmplitude?: number;
 }
 
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
@@ -108,12 +110,24 @@ export async function convertBlobToWavOrFallback(
           }
         }
 
+        let sumSq = 0;
+        let peakAmplitude = 0;
+        for (let i = 0; i < length; i++) {
+          const sample = mono[i];
+          const abs = Math.abs(sample);
+          if (abs > peakAmplitude) peakAmplitude = abs;
+          sumSq += sample * sample;
+        }
+        const rmsLevel = length > 0 ? Math.sqrt(sumSq / length) : 0;
+
         const wavBuffer = encodeWav16kMono(mono, decoded.sampleRate);
         return {
           base64: arrayBufferToBase64(wavBuffer),
           mimeType: 'audio/wav',
           playbackUrl,
           durationSec,
+          rmsLevel,
+          peakAmplitude,
         };
       } finally {
         await ctx.close().catch(() => {});

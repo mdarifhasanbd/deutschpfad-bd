@@ -73,12 +73,13 @@ export default function PronunciationChecker({
   compact = false,
   onScoreRecorded,
 }: PronunciationCheckerProps) {
-  const [status, setStatus] = useState<'idle' | 'recording' | 'evaluating' | 'done' | 'error'>('idle');
+  const [status, setStatus] = useState<'idle' | 'recording' | 'evaluating' | 'done' | 'self_check' | 'error'>('idle');
   const [micLevel, setMicLevel] = useState(0);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
   const [result, setResult] = useState<PronunciationEvaluation | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [selfCheckInfo, setSelfCheckInfo] = useState<{ clearVoice: boolean; durationSec: number } | null>(null);
   const [isHearingRef, setIsHearingRef] = useState(false);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -123,6 +124,7 @@ export default function PronunciationChecker({
     setStatus('idle');
     setResult(null);
     setErrorMsg(null);
+    setSelfCheckInfo(null);
     setPlaybackUrl(null);
     setElapsedSec(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -143,6 +145,7 @@ export default function PronunciationChecker({
   const startRecording = async () => {
     setErrorMsg(null);
     setResult(null);
+    setSelfCheckInfo(null);
 
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setStatus('error');
@@ -254,9 +257,14 @@ export default function PronunciationChecker({
 
           const contentType = response.headers.get('content-type') || '';
           if (!contentType.includes('application/json')) {
-            throw new Error(
-              'উচ্চারণ যাচাইয়ের AI সার্ভারটি এই লিংকে সংযুক্ত নেই। অনলাইন অ্যাপ বা সংযুক্ত ব্যাকএন্ড ব্যবহার করুন।'
-            );
+            const clearVoice =
+              (prepared.peakAmplitude ?? 0.05) >= 0.015 && (prepared.rmsLevel ?? 0.01) >= 0.002;
+            setSelfCheckInfo({
+              clearVoice,
+              durationSec: prepared.durationSec,
+            });
+            setStatus('self_check');
+            return;
           }
 
           const data = await response.json();
@@ -270,6 +278,15 @@ export default function PronunciationChecker({
             onScoreRecorded(itemKey, Number(data.accuracyScore) || 0);
           }
         } catch (err: unknown) {
+          // Network/offline error reaching backend -> still let user play back and compare their voice
+          if (err instanceof TypeError || (err instanceof Error && /fetch|network/i.test(err.message))) {
+            setSelfCheckInfo({
+              clearVoice: true,
+              durationSec,
+            });
+            setStatus('self_check');
+            return;
+          }
           setStatus('error');
           setErrorMsg(
             err instanceof Error
@@ -394,6 +411,41 @@ export default function PronunciationChecker({
               style={{ width: `${Math.max(4, Math.round(micLevel * 100))}%` }}
             />
           </div>
+        </div>
+      )}
+
+      {/* Self-Check Playback Mode when static hosting / offline APK has no AI backend */}
+      {status === 'self_check' && selfCheckInfo && (
+        <div className="border border-[#BFDBFE] rounded-lg p-4 space-y-3 bg-[#EFF6FF]/60">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold text-slate-900">
+                {selfCheckInfo.clearVoice
+                  ? `Voice Recorded (${selfCheckInfo.durationSec.toFixed(1)}s) · Self-Check Ready`
+                  : 'মাইক্রোফোনে শব্দ খুব হালকা ছিল — আবার স্পষ্টভাবে বলুন'}
+              </p>
+              {banglaPhonetic && (
+                <p className="text-xs text-[#1D4ED8] font-medium mt-0.5">
+                  সঠিক উচ্চারণ: {banglaPhonetic}
+                </p>
+              )}
+            </div>
+
+            {playbackUrl && (
+              <button
+                type="button"
+                onClick={playUserAudio}
+                className="min-h-[34px] px-3 py-1.5 text-xs font-medium text-white bg-[#1D4ED8] rounded-md hover:bg-[#1E40AF] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                Play My Voice
+              </button>
+            )}
+          </div>
+
+          <p className="text-xs text-slate-700 leading-relaxed">
+            আপনার নিজের কণ্ঠ শুনতে <strong>Play My Voice</strong> চাপুন এবং <strong>Hear Reference</strong>-এর সাথে মিলিয়ে নিন। (AI অটো-স্কোর % পেতে হলে Published ব্যাকএন্ড URL যুক্ত থাকতে হয়।)
+          </p>
         </div>
       )}
 

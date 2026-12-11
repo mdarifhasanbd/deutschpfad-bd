@@ -116,7 +116,8 @@ async function startServer() {
     if (
       origin === 'https://localhost' ||
       origin === 'http://localhost' ||
-      origin === 'capacitor://localhost'
+      origin === 'capacitor://localhost' ||
+      (typeof origin === 'string' && /^https:\/\/[a-z0-9-]+\.github\.io$/i.test(origin))
     ) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
