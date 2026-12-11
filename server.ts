@@ -52,58 +52,188 @@ interface TtsRequestBody {
   style?: string;
 }
 
-const EVALUATION_SCHEMA = {
+const BLIND_TRANSCRIBE_SCHEMA = {
   type: Type.OBJECT,
   properties: {
-    heardTranscript: {
+    spoken: {
       type: Type.STRING,
-      description:
-        'What the speaker actually pronounced (transcribed faithfully in German/phonetic text, or "(silent / unclear)" if inaudible).',
+      description: 'Exact German words heard, or empty string if silent or noise.',
     },
-    clarityStatus: {
+    clarity: {
       type: Type.STRING,
-      description: 'One of: clear, unclear, silent',
-    },
-    accuracyScore: {
-      type: Type.INTEGER,
-      description: 'Pronunciation accuracy score from 0 to 100.',
-    },
-    verdict: {
-      type: Type.STRING,
-      description: 'One of: excellent, good, needs_practice, retry',
-    },
-    matchedSounds: {
-      type: Type.ARRAY,
-      items: { type: Type.STRING },
-      description: 'Specific German sounds or syllables pronounced accurately.',
-    },
-    missedSounds: {
-      type: Type.ARRAY,
-      items: { type: Type.STRING },
-      description: 'Specific sounds, vowels, umlauts, or consonants that need correction.',
-    },
-    feedbackBn: {
-      type: Type.STRING,
-      description:
-        'Short, clear 1-2 sentence evaluation in Bengali (বাংলা) explaining how accurate the pronunciation was and which part differed.',
-    },
-    coachingTipBn: {
-      type: Type.STRING,
-      description:
-        'One practical mouth/tongue/accent tip in Bengali (বাংলা) tailored for a Bangladeshi learner.',
+      enum: ['clear', 'unclear', 'silent'],
     },
   },
-  required: [
-    'heardTranscript',
-    'clarityStatus',
-    'accuracyScore',
-    'verdict',
-    'matchedSounds',
-    'missedSounds',
-    'feedbackBn',
-    'coachingTipBn',
-  ],
+  required: ['spoken', 'clarity'],
 };
+
+function normalizeGermanText(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .replace(/[.,!?;:"'()„“‚‘\-–—]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stripUmlauts(text: string): string {
+  return text
+    .replace(/ä/g, 'a')
+    .replace(/ö/g, 'o')
+    .replace(/ü/g, 'u');
+}
+
+function levenshtein(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+    }
+  }
+  return dp[m][n];
+}
+
+function buildBanglaCoachingTip(targetRaw: string, score: number): string {
+  if (score >= 92) return 'উচ্চারণ চমৎকার হয়েছে—এভাবেই চালিয়ে যান!';
+  const lower = targetRaw.toLowerCase();
+  if (/[äöü]/.test(lower)) {
+    return 'উমলাউট (ä, ö, ü) বলার সময় ঠোঁট গোল করে নরমভাবে স্বরধ্বনি টানুন।';
+  }
+  if (/ch/.test(lower)) {
+    return '"ch" (ইখ/আখ) হালকা বাতাস ছেড়ে গলা বা তালু থেকে উচ্চারণ করুন।';
+  }
+  if (/z/.test(lower)) {
+    return 'জার্মান "Z"-এর উচ্চারণ ইংরেজি Z নয়, বরং "ৎস" (ts)-এর মতো তীক্ষ্ণ হবে।';
+  }
+  if (/\bv/.test(lower) || /v/.test(lower)) {
+    return 'জার্মান "V" সাধারণত "ফ" (f) এবং "W" সবসময় "ভ" (v)-এর মতো উচ্চারিত হয়।';
+  }
+  if (/sch|st|sp/.test(lower)) {
+    return '"sch" এবং শব্দের শুরুতে "st/sp" উচ্চারণের সময় "শ" ধ্বনি স্পষ্ট করুন।';
+  }
+  return 'রেফারেন্স অডিওটি আরেকবার শুনে ধীরে ধীরে প্রতিটি সিলেবল স্পষ্ট করে বলুন।';
+}
+
+function gradeGermanSpeech(
+  heardRaw: string,
+  clarity: 'clear' | 'unclear' | 'silent',
+  targetText: string,
+  itemType: 'alphabet' | 'word' | 'phrase'
+) {
+  const cleanedHeard = heardRaw.trim();
+  const isSilent =
+    clarity === 'silent' ||
+    !cleanedHeard ||
+    /^(?:\[?\s*silent\s*\]?|\[?\s*noise\s*\]?|none|inaudible)$/i.test(cleanedHeard);
+
+  if (isSilent) {
+    return {
+      heardTranscript: '(শোনা যায়নি)',
+      clarityStatus: 'silent' as const,
+      accuracyScore: 0,
+      verdict: 'retry' as const,
+      matchedSounds: [],
+      missedSounds: [targetText],
+      feedbackBn: 'অডিওতে কোনো স্পষ্ট জার্মান কথা শোনা যায়নি। মাইক্রোফোনের কাছে এসে বলুন।',
+      coachingTipBn: 'আগে শুনুন বাটনে ক্লিক করে শুনে তারপর স্পষ্টভাবে বলুন।',
+    };
+  }
+
+  // Extract valid target variants (handles alphabet format like "W (Veh)")
+  const candidates: string[] = [];
+  if (itemType === 'alphabet') {
+    const match = targetText.match(/^([^\s(]+)\s*\(([^)]+)\)/);
+    if (match) {
+      candidates.push(match[1], match[2]);
+    } else {
+      candidates.push(targetText);
+    }
+  } else {
+    candidates.push(targetText);
+  }
+
+  const normHeard = normalizeGermanText(cleanedHeard);
+  let bestScore = 0;
+  let bestTargetNorm = normalizeGermanText(candidates[0] || targetText);
+
+  for (const cand of candidates) {
+    const normTarget = normalizeGermanText(cand);
+    if (!normTarget) continue;
+
+    if (normHeard === normTarget) {
+      bestScore = 100;
+      bestTargetNorm = normTarget;
+      break;
+    }
+
+    // Umlaut-only softening check (e.g., "schon" vs "schön")
+    const heardNoUml = stripUmlauts(normHeard);
+    const targetNoUml = stripUmlauts(normTarget);
+    if (heardNoUml === targetNoUml) {
+      bestScore = Math.max(bestScore, 84);
+      bestTargetNorm = normTarget;
+      continue;
+    }
+
+    const maxLen = Math.max(normHeard.length, normTarget.length, 1);
+    const dist = levenshtein(normHeard, normTarget);
+    const sim = Math.max(0, Math.round((1 - dist / maxLen) * 100));
+    const bonus = clarity === 'clear' && sim >= 60 ? 5 : 0;
+    const candidateScore = Math.min(98, sim + bonus);
+
+    if (candidateScore > bestScore) {
+      bestScore = candidateScore;
+      bestTargetNorm = normTarget;
+    }
+  }
+
+  if (clarity === 'unclear' && bestScore > 75) {
+    bestScore = 72;
+  }
+
+  const targetWords = bestTargetNorm.split(' ').filter(Boolean);
+  const heardWords = normHeard.split(' ').filter(Boolean);
+  const matchedSounds = targetWords.filter((w) =>
+    heardWords.some((hw) => hw === w || stripUmlauts(hw) === stripUmlauts(w))
+  );
+  const missedSounds = targetWords.filter((w) => !matchedSounds.includes(w));
+
+  const verdict: 'excellent' | 'good' | 'needs_practice' | 'retry' =
+    bestScore >= 85
+      ? 'excellent'
+      : bestScore >= 65
+        ? 'good'
+        : bestScore >= 25
+          ? 'needs_practice'
+          : 'retry';
+
+  let feedbackBn = '';
+  if (bestScore >= 85) {
+    feedbackBn = 'চমৎকার! আপনার জার্মান উচ্চারণ বেশ পরিষ্কার ও সঠিক হয়েছে।';
+  } else if (bestScore >= 65) {
+    feedbackBn = 'ভালো হয়েছে! মূল শব্দটি ধরা গেছে, আরেকটু স্পষ্ট করলে নিখুঁত হবে।';
+  } else if (bestScore >= 25) {
+    feedbackBn = `আপনার কথায় "${cleanedHeard}" শোনা গেছে—টার্গেট শব্দটির সাথে আরেকটু মিলিয়ে বলুন।`;
+  } else {
+    feedbackBn = `টার্গেট "${targetText}"-এর সাথে মেলেনি (শোনা গেছে: "${cleanedHeard}")।`;
+  }
+
+  return {
+    heardTranscript: cleanedHeard,
+    clarityStatus: clarity,
+    accuracyScore: bestScore,
+    verdict,
+    matchedSounds: matchedSounds.slice(0, 3),
+    missedSounds: (missedSounds.length > 0 ? missedSounds : bestScore < 85 ? [targetText] : []).slice(0, 3),
+    feedbackBn,
+    coachingTipBn: buildBanglaCoachingTip(targetText, bestScore),
+  };
+}
 
 const ALLOWED_VOICES = new Set(['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']);
 
@@ -310,24 +440,9 @@ async function startServer() {
         });
       }
 
-      const promptText = [
-        `Target German (${itemType}): "${targetText}"`,
-        ipa ? `Reference IPA: ${ipa}` : '',
-        banglaPhonetic ? `Reference Bangla phonetic guide: ${banglaPhonetic}` : '',
-        '',
-        'Instructions:',
-        '1. Listen carefully to the uploaded audio clip. Do NOT assume the speaker said the target correctly.',
-        '2. If the clip is silent, contains only background noise, or no recognizable speech, set clarityStatus="silent" (or "unclear"), accuracyScore=0, verdict="retry", and explain in Bengali to speak closer to the mic.',
-        '3. If itemType is "alphabet", the learner may say the German letter name (e.g., "Veh" for W, "Fau" for V, "Tsett" for Z, "Äh" for Ä) OR its clear phonetic sound OR the target example word shown; accept either if pronounced with accurate German phonetics.',
-        '4. Score accuracyScore strictly from 0 to 100 based on German vowel quality (especially ä, ö, ü, ei, ie, eu), consonant accuracy (especially V=[f], W=[v], Z=[ts], J=[j], ch=[ç/x], initial st/sp=[ʃt/ʃp], final devoicing), and stress.',
-        '5. Set verdict: >=85 -> "excellent", 65-84 -> "good", 1-64 -> "needs_practice", 0 -> "retry".',
-        '6. Write feedbackBn and coachingTipBn in natural, helpful Bengali (বাংলা) specifically considering common Bangladeshi learner habits.',
-      ]
-        .filter(Boolean)
-        .join('\n');
-
+      // Blind transcription without revealing targetText prevents hallucinated guesses on quiet/noisy clips
       const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
+        model: 'gemini-3.5-flash-lite',
         contents: {
           parts: [
             {
@@ -337,16 +452,14 @@ async function startServer() {
               },
             },
             {
-              text: promptText,
+              text: 'Transcribe ONLY the real human speech you hear in German. If silent, hum, or non-speech noise, set spoken="" and clarity="silent".',
             },
           ],
         },
         config: {
-          systemInstruction:
-            'You are a strict, accurate German (Hochdeutsch) phonetics examiner helping Bangladeshi Bengali-speaking learners master A1-A2 pronunciation. Always evaluate the real audio honestly and return valid JSON.',
           responseMimeType: 'application/json',
-          responseSchema: EVALUATION_SCHEMA,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          responseSchema: BLIND_TRANSCRIBE_SCHEMA,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
         },
       });
 
@@ -357,24 +470,30 @@ async function startServer() {
         });
       }
 
-      const parsed = JSON.parse(rawText);
-      const score = Math.max(0, Math.min(100, Math.round(Number(parsed.accuracyScore) || 0)));
+      const parsed = JSON.parse(rawText) as {
+        spoken?: string;
+        clarity?: 'clear' | 'unclear' | 'silent';
+      };
 
-      return res.json({
-        heardTranscript: String(parsed.heardTranscript || ''),
-        clarityStatus: parsed.clarityStatus || 'clear',
-        accuracyScore: score,
-        verdict: parsed.verdict || (score >= 85 ? 'excellent' : score >= 65 ? 'good' : 'needs_practice'),
-        matchedSounds: Array.isArray(parsed.matchedSounds) ? parsed.matchedSounds.slice(0, 6) : [],
-        missedSounds: Array.isArray(parsed.missedSounds) ? parsed.missedSounds.slice(0, 6) : [],
-        feedbackBn: String(parsed.feedbackBn || ''),
-        coachingTipBn: String(parsed.coachingTipBn || ''),
-      });
+      const graded = gradeGermanSpeech(
+        String(parsed.spoken || ''),
+        parsed.clarity || 'clear',
+        targetText,
+        itemType
+      );
+
+      return res.json(graded);
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : 'Failed to evaluate pronunciation.';
+      const statusCode = /429|RESOURCE_EXHAUSTED|quota/i.test(message) ? 429 : 500;
       console.error('Pronunciation evaluation error:', error);
-      return res.status(500).json({ error: message });
+      return res.status(statusCode).json({
+        error:
+          statusCode === 429
+            ? 'AI সার্ভার এখন ব্যস্ত বা দৈনিক সীমা পূর্ণ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন অথবা নিজের ভয়েস শুনুন ব্যবহার করুন।'
+            : message,
+      });
     }
   });
 

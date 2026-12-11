@@ -88,8 +88,14 @@ export default function PronunciationChecker({
   const rafRef = useRef<number | null>(null);
   const timerRef = useRef<number | null>(null);
   const autoStopRef = useRef<number | null>(null);
+  const fetchAbortRef = useRef<AbortController | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
   const startTimeRef = useRef<number>(0);
+  const peakAmplitudeRef = useRef<number>(0);
+  const rmsAccumRef = useRef<number>(0);
+  const rmsSamplesRef = useRef<number>(0);
+  const hasSpokenRef = useRef<boolean>(false);
+  const lastSpeechAtRef = useRef<number>(0);
 
   const cleanupRecordingHandles = () => {
     if (rafRef.current !== null) {
@@ -117,6 +123,8 @@ export default function PronunciationChecker({
 
   // Reset UI when target item changes
   useEffect(() => {
+    fetchAbortRef.current?.abort();
+    fetchAbortRef.current = null;
     cleanupRecordingHandles();
     if (playbackUrl) {
       URL.revokeObjectURL(playbackUrl);
@@ -132,6 +140,7 @@ export default function PronunciationChecker({
 
   useEffect(() => {
     return () => {
+      fetchAbortRef.current?.abort();
       cleanupRecordingHandles();
     };
   }, []);
@@ -155,14 +164,46 @@ export default function PronunciationChecker({
       return;
     }
 
+    // Wake up AI server & TLS connection in parallel while user starts speaking
+    fetch(apiUrl('/api/health'), { method: 'GET', cache: 'no-store' }).catch(() => {});
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
+          channelCount: 1,
         },
       });
       streamRef.current = stream;
+
+      peakAmplitudeRef.current = 0;
+      rmsAccumRef.current = 0;
+      rmsSamplesRef.current = 0;
+      hasSpokenRef.current = false;
+      lastSpeechAtRef.current = Date.now();
+
+      const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+      const supportedType = preferredTypes.find(
+        (t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t)
+      );
+
+      let recorder: MediaRecorder;
+      try {
+        recorder = supportedType
+          ? new MediaRecorder(stream, { mimeType: supportedType, audioBitsPerSecond: 24000 })
+          : new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
+      } catch {
+        recorder = supportedType
+          ? new MediaRecorder(stream, { mimeType: supportedType })
+          : new MediaRecorder(stream);
+      }
+
+      mediaRecorderRef.current = recorder;
+      chunksRef.current = [];
+      startTimeRef.current = Date.now();
+      setElapsedSec(0);
+      setStatus('recording');
 
       const AudioCtx =
         window.AudioContext ||
@@ -175,35 +216,43 @@ export default function PronunciationChecker({
         analyser.fftSize = 256;
         source.connect(analyser);
         const data = new Uint8Array(analyser.frequencyBinCount);
+        const silenceStopAfterMs = itemType === 'phrase' ? 1300 : 950;
 
         const updateMeter = () => {
           analyser.getByteTimeDomainData(data);
           let sum = 0;
+          let framePeak = 0;
           for (let i = 0; i < data.length; i++) {
             const normalized = (data[i] - 128) / 128;
+            const abs = Math.abs(normalized);
+            if (abs > framePeak) framePeak = abs;
             sum += normalized * normalized;
           }
           const rms = Math.sqrt(sum / data.length);
+          if (framePeak > peakAmplitudeRef.current) {
+            peakAmplitudeRef.current = framePeak;
+          }
+          rmsAccumRef.current += rms;
+          rmsSamplesRef.current += 1;
+
+          const now = Date.now();
+          if (rms >= 0.024 || framePeak >= 0.055) {
+            hasSpokenRef.current = true;
+            lastSpeechAtRef.current = now;
+          } else if (
+            hasSpokenRef.current &&
+            now - startTimeRef.current >= 800 &&
+            now - lastSpeechAtRef.current >= silenceStopAfterMs
+          ) {
+            stopRecording();
+            return;
+          }
+
           setMicLevel(Math.min(1, rms * 3.5));
           rafRef.current = requestAnimationFrame(updateMeter);
         };
         rafRef.current = requestAnimationFrame(updateMeter);
       }
-
-      const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
-      const supportedType = preferredTypes.find(
-        (t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t)
-      );
-
-      const recorder = supportedType
-        ? new MediaRecorder(stream, { mimeType: supportedType })
-        : new MediaRecorder(stream);
-
-      mediaRecorderRef.current = recorder;
-      chunksRef.current = [];
-      startTimeRef.current = Date.now();
-      setElapsedSec(0);
-      setStatus('recording');
 
       timerRef.current = window.setInterval(() => {
         setElapsedSec(Math.round((Date.now() - startTimeRef.current) / 100) / 10);
@@ -221,22 +270,44 @@ export default function PronunciationChecker({
 
       recorder.onstop = async () => {
         const durationSec = Math.max(0.2, (Date.now() - startTimeRef.current) / 1000);
+        const samples = rmsSamplesRef.current;
+        const avgRms = samples > 0 ? rmsAccumRef.current / samples : 0;
+        const peakAmp = peakAmplitudeRef.current;
         cleanupRecordingHandles();
 
         const recordedBlob = new Blob(chunksRef.current, {
           type: recorder.mimeType || 'audio/webm',
         });
 
-        if (recordedBlob.size < 400) {
+        // 0ms local silence rejection avoids slow round-trips for empty recordings
+        if (
+          recordedBlob.size < 350 ||
+          (samples > 8 && peakAmp < 0.015 && avgRms < 0.003)
+        ) {
           setStatus('error');
-          setErrorMsg('কোনো শব্দ রেকর্ড হয়নি। মাইক্রোফোনের কাছে গিয়ে স্পষ্টভাবে উচ্চারণ করুন।');
+          setErrorMsg(
+            `কোনো কথা শোনা যায়নি। মাইক্রোফোনের কাছে এসে স্পষ্টভাবে "${targetText}" বলুন।`
+          );
           return;
         }
 
         setStatus('evaluating');
 
+        const controller = new AbortController();
+        fetchAbortRef.current = controller;
+        let timedOut = false;
+        const timeoutId = window.setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, 16000);
+
         try {
-          const prepared = await convertBlobToWavOrFallback(recordedBlob, durationSec);
+          const prepared = await convertBlobToWavOrFallback(
+            recordedBlob,
+            durationSec,
+            samples > 0 ? { rmsLevel: avgRms, peakAmplitude: peakAmp } : undefined
+          );
+          if (controller.signal.aborted && !timedOut) return;
           if (playbackUrl) {
             URL.revokeObjectURL(playbackUrl);
           }
@@ -245,6 +316,7 @@ export default function PronunciationChecker({
           const response = await fetch(apiUrl('/api/pronunciation/evaluate'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
             body: JSON.stringify({
               audioBase64: prepared.base64,
               mimeType: prepared.mimeType,
@@ -278,8 +350,16 @@ export default function PronunciationChecker({
             onScoreRecorded(itemKey, Number(data.accuracyScore) || 0);
           }
         } catch (err: unknown) {
-          // Network/offline error reaching backend -> still let user play back and compare their voice
-          if (err instanceof TypeError || (err instanceof Error && /fetch|network/i.test(err.message))) {
+          // Ignore aborts caused by switching to another card or unmounting
+          if (controller.signal.aborted && !timedOut) {
+            return;
+          }
+          // Network/offline/timeout reaching backend -> let user play back and compare their voice
+          if (
+            timedOut ||
+            err instanceof TypeError ||
+            (err instanceof Error && /fetch|network/i.test(err.message))
+          ) {
             setSelfCheckInfo({
               clearVoice: true,
               durationSec,
@@ -293,10 +373,15 @@ export default function PronunciationChecker({
               ? err.message
               : 'উচ্চারণ যাচাই করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।'
           );
+        } finally {
+          window.clearTimeout(timeoutId);
+          if (fetchAbortRef.current === controller) {
+            fetchAbortRef.current = null;
+          }
         }
       };
 
-      recorder.start();
+      recorder.start(250);
     } catch {
       cleanupRecordingHandles();
       setStatus('error');
@@ -334,22 +419,33 @@ export default function PronunciationChecker({
         compact ? 'p-4 space-y-3' : 'p-5 space-y-4'
       }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="space-y-0.5">
           <p className="text-xs font-semibold text-slate-900">
-            Speak & Check Pronunciation Accuracy
+            উচ্চারণ যাচাই করুন · Speak & Check
           </p>
-          <p className="text-xs text-slate-500">
-            Target: <span className="font-medium text-slate-800">{targetText}</span>
+          <p className="text-xs text-slate-600">
+            বলুন: <span className="font-semibold text-slate-900">{targetText}</span>
+            {banglaPhonetic && (
+              <>
+                <span aria-hidden="true"> · </span>
+                <span className="text-[#1D4ED8] font-medium">({banglaPhonetic})</span>
+              </>
+            )}
             {savedBestScore !== undefined && (
               <>
                 <span aria-hidden="true"> · </span>
-                <span className="font-mono-tabular text-slate-700">
+                <span className="font-mono-tabular text-emerald-700 font-medium">
                   Best: {savedBestScore}%
                 </span>
               </>
             )}
           </p>
+          {!compact && status === 'idle' && (
+            <p className="text-[11px] text-slate-500 pt-0.5">
+              ১. আগে শুনুন → ২. বলুন (বলা শেষ হলে অটো চেক হবে) → ৩. % স্কোর দেখুন
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -357,40 +453,40 @@ export default function PronunciationChecker({
             type="button"
             onClick={handleHearReference}
             disabled={isHearingRef}
-            className={`min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 ${
+            className={`min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 ${
               isHearingRef
                 ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'
                 : 'text-slate-700 bg-white border-slate-200 hover:bg-slate-50'
             }`}
           >
-            {isHearingRef ? 'Speaking...' : 'Hear Reference'}
+            {isHearingRef ? 'শুনছেন...' : 'আগে শুনুন'}
           </button>
 
           {status === 'recording' ? (
             <button
               type="button"
               onClick={stopRecording}
-              className="min-h-[36px] px-3.5 py-1.5 text-xs font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[38px] px-3.5 py-1.5 text-xs font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Square className="w-3.5 h-3.5" aria-hidden="true" />
-              Stop & Check ({elapsedSec.toFixed(1)}s)
+              থামান ও চেক ({elapsedSec.toFixed(1)}s)
             </button>
           ) : (
             <button
               type="button"
               onClick={startRecording}
               disabled={status === 'evaluating'}
-              className="min-h-[36px] px-3.5 py-1.5 text-xs font-medium text-white bg-[#1D4ED8] rounded-lg hover:bg-[#1E40AF] disabled:opacity-60 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[38px] px-3.5 py-1.5 text-xs font-medium text-white bg-[#1D4ED8] rounded-lg hover:bg-[#1E40AF] disabled:opacity-60 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               {status === 'evaluating' ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                  Checking...
+                  চেক হচ্ছে...
                 </>
               ) : (
                 <>
                   <Mic className="w-3.5 h-3.5" aria-hidden="true" />
-                  {result ? 'Try Again' : 'Record & Check'}
+                  {result ? 'আবার বলুন' : 'বলুন ও চেক করুন'}
                 </>
               )}
             </button>
@@ -402,7 +498,7 @@ export default function PronunciationChecker({
       {status === 'recording' && (
         <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
           <div className="flex items-center justify-between text-xs text-slate-600">
-            <span>Listening to your German pronunciation...</span>
+            <span>এখন বলুন... (বলা শেষ হলে অটো চেক হবে)</span>
             <span className="font-mono-tabular text-slate-500">Max 8.0s</span>
           </div>
           <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
@@ -421,7 +517,7 @@ export default function PronunciationChecker({
             <div>
               <p className="text-xs font-semibold text-slate-900">
                 {selfCheckInfo.clearVoice
-                  ? `Voice Recorded (${selfCheckInfo.durationSec.toFixed(1)}s) · Self-Check Ready`
+                  ? `আপনার কণ্ঠ রেকর্ড হয়েছে (${selfCheckInfo.durationSec.toFixed(1)}s)`
                   : 'মাইক্রোফোনে শব্দ খুব হালকা ছিল — আবার স্পষ্টভাবে বলুন'}
               </p>
               {banglaPhonetic && (
@@ -438,13 +534,13 @@ export default function PronunciationChecker({
                 className="min-h-[34px] px-3 py-1.5 text-xs font-medium text-white bg-[#1D4ED8] rounded-md hover:bg-[#1E40AF] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                Play My Voice
+                নিজের ভয়েস শুনুন
               </button>
             )}
           </div>
 
           <p className="text-xs text-slate-700 leading-relaxed">
-            আপনার নিজের কণ্ঠ শুনতে <strong>Play My Voice</strong> চাপুন এবং <strong>Hear Reference</strong>-এর সাথে মিলিয়ে নিন। (AI অটো-স্কোর % পেতে হলে Published ব্যাকএন্ড URL যুক্ত থাকতে হয়।)
+            <strong>নিজের ভয়েস শুনুন</strong> চাপুন এবং <strong>আগে শুনুন</strong>-এর সাথে মিলিয়ে নিন। (AI স্কোর % পেতে Published ব্যাকএন্ড URL যুক্ত থাকতে হয়।)
           </p>
         </div>
       )}
@@ -461,7 +557,7 @@ export default function PronunciationChecker({
               className="inline-flex items-center gap-1 font-semibold underline cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" aria-hidden="true" />
-              Retry Recording
+              আবার চেষ্টা করুন
             </button>
           </div>
         </div>
@@ -488,7 +584,7 @@ export default function PronunciationChecker({
                 className="min-h-[32px] px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Play className="w-3 h-3" aria-hidden="true" />
-                Play My Voice
+                নিজের ভয়েস শুনুন
               </button>
             )}
           </div>

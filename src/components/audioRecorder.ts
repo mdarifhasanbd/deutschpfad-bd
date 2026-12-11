@@ -7,6 +7,20 @@ export interface RecordedAudio {
   peakAmplitude?: number;
 }
 
+export interface LiveAudioMetrics {
+  rmsLevel: number;
+  peakAmplitude: number;
+}
+
+const DIRECT_GEMINI_AUDIO_MIME_PREFIXES = [
+  'audio/webm',
+  'audio/ogg',
+  'audio/mp4',
+  'audio/mpeg',
+  'audio/aac',
+  'audio/wav',
+];
+
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
   const chunkSize = 0x8000;
@@ -85,9 +99,27 @@ function encodeWav16kMono(samples: Float32Array, sourceSampleRate: number): Arra
 
 export async function convertBlobToWavOrFallback(
   blob: Blob,
-  durationSec: number
+  durationSec: number,
+  liveMetrics?: LiveAudioMetrics
 ): Promise<RecordedAudio> {
   const playbackUrl = URL.createObjectURL(blob);
+  const cleanMime = (blob.type || '').split(';')[0].trim().toLowerCase();
+  const isDirectSupported = DIRECT_GEMINI_AUDIO_MIME_PREFIXES.some((prefix) =>
+    cleanMime.startsWith(prefix)
+  );
+
+  // Fast path: send compact compressed recording (e.g. audio/webm opus or audio/mp4) directly
+  if (isDirectSupported && blob.size <= 1_500_000) {
+    const rawBuffer = await blob.arrayBuffer();
+    return {
+      base64: arrayBufferToBase64(rawBuffer),
+      mimeType: cleanMime,
+      playbackUrl,
+      durationSec,
+      rmsLevel: liveMetrics?.rmsLevel,
+      peakAmplitude: liveMetrics?.peakAmplitude,
+    };
+  }
 
   try {
     const rawBuffer = await blob.arrayBuffer();
@@ -138,11 +170,12 @@ export async function convertBlobToWavOrFallback(
   }
 
   const rawBuffer = await blob.arrayBuffer();
-  const cleanMime = (blob.type || 'audio/webm').split(';')[0] || 'audio/webm';
   return {
     base64: arrayBufferToBase64(rawBuffer),
-    mimeType: cleanMime,
+    mimeType: cleanMime || 'audio/webm',
     playbackUrl,
     durationSec,
+    rmsLevel: liveMetrics?.rmsLevel,
+    peakAmplitude: liveMetrics?.peakAmplitude,
   };
 }

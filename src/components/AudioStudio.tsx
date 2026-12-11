@@ -303,7 +303,7 @@ export default function AudioStudio({
       {/* Main 2-Zone Audio Player & Episode Selector */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Zone: Episode List & Online Channels */}
-        <aside className="lg:col-span-4 space-y-6">
+        <aside className="order-2 lg:order-1 lg:col-span-4 space-y-6">
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="p-4 border-b border-slate-200 bg-slate-50/70 space-y-3">
               <div className="flex items-center justify-between">
@@ -422,7 +422,27 @@ export default function AudioStudio({
         </aside>
 
         {/* Right Zone: Active Audio Player, Synced Subtitles & Vocabulary */}
-        <div className="lg:col-span-8 space-y-6">
+        <div className="order-1 lg:order-2 lg:col-span-8 space-y-6">
+          {/* Quick Mobile Episode Switcher so user doesn't have to scroll down */}
+          <div className="lg:hidden flex items-center gap-2 overflow-x-auto pb-1">
+            {filteredTracks.map((track) => {
+              const active = track.id === activeTrack.id;
+              return (
+                <button
+                  key={track.id}
+                  type="button"
+                  onClick={() => handleSelectTrack(track)}
+                  className={`min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  {track.number}. {track.titleDe}
+                </button>
+              );
+            })}
+          </div>
           <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-6">
             {/* Episode Title + Subtitle Mode Controls */}
             <div className="flex flex-col gap-4 border-b border-slate-200 pb-6">

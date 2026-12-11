@@ -33,6 +33,7 @@ export default function PronunciationLab({
   const [customPhrase, setCustomPhrase] = useState(SAMPLE_SENTENCES[0]);
   const [activeAudioKey, setActiveAudioKey] = useState<string | null>(null);
   const studioRef = useRef<HTMLDivElement | null>(null);
+  const inspectorRef = useRef<HTMLDivElement | null>(null);
 
   const playSound = async (text: string, key: string) => {
     setActiveAudioKey(key);
@@ -128,6 +129,9 @@ export default function PronunciationLab({
                   onClick={() => {
                     setSelectedLetter(item);
                     playSound(`${item.exampleDe}`, `alpha-${item.letter}`);
+                    if (window.innerWidth < 1024) {
+                      inspectorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }
                   }}
                   className={`min-h-[68px] p-2 rounded-lg border text-center transition-colors cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                     isSelected
@@ -161,7 +165,10 @@ export default function PronunciationLab({
         </div>
 
         {/* Letter Detail Inspector + Accuracy Checker */}
-        <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+        <div
+          ref={inspectorRef}
+          className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-5 scroll-mt-20"
+        >
           <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
             <div>
               <p className="text-xs text-slate-500">Selected Sound</p>

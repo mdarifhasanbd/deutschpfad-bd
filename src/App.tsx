@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { BookOpen } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { BookOpen, Headphones, Mic, Layers, Compass } from 'lucide-react';
 import RoadmapLessons from './components/RoadmapLessons';
 import PronunciationLab from './components/PronunciationLab';
 import GrammarPractice, { PracticeSubMode } from './components/GrammarPractice';
@@ -8,7 +8,6 @@ import AudioStudio from './components/AudioStudio';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { LESSONS } from './data/lessons';
 import { VOCABULARY_BANK, QUIZ_QUESTIONS } from './data/practice';
-import heroStudyDeskImg from './assets/images/hero_german_study_desk_1795962587313.jpg';
 
 type ActiveTab = 'lessons' | 'audio' | 'pronunciation' | 'practice' | 'resources';
 
@@ -21,7 +20,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('audio');
   const [practiceMode, setPracticeMode] = useState<PracticeSubMode>('vocab');
   const [speechRate, setSpeechRate] = useState<number>(0.92);
-  const [heroImgFailed, setHeroImgFailed] = useState<boolean>(false);
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
 
   const [completedLessons, setCompletedLessons] = useState<string[]>(() => {
     try {
@@ -115,10 +114,23 @@ export default function App() {
     });
   };
 
+  const jumpToWorkspace = () => {
+    window.requestAnimationFrame(() => {
+      workspaceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const selectTab = (tab: ActiveTab, shouldScroll = true) => {
+    setActiveTab(tab);
+    if (shouldScroll) {
+      jumpToWorkspace();
+    }
+  };
+
   const openPracticeTab = (mode: PracticeSubMode) => {
     setPracticeMode(mode);
     setActiveTab('practice');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    jumpToWorkspace();
   };
 
   const recordedValues = Object.values(pronunciationScores);
@@ -128,7 +140,7 @@ export default function App() {
       : null;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A] pb-16 md:pb-0">
       {/* Top Bar Contract: 3 zones separated by gap-8 */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
@@ -215,90 +227,50 @@ export default function App() {
           </div>
         </div>
 
-        {/* Mobile navigation row */}
-        <div className="md:hidden border-t border-slate-200 px-4 py-2 flex items-center gap-2 overflow-x-auto bg-white">
-          {(
-            [
-              { id: 'lessons', label: 'Lessons' },
-              { id: 'audio', label: 'Audio' },
-              { id: 'pronunciation', label: 'Pronunciation' },
-              { id: 'practice', label: 'Practice' },
-              { id: 'resources', label: 'Resources' },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === tab.id
-                  ? 'bg-slate-900 text-white'
-                  : 'text-slate-600 bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        {/* Mobile quick header strip removed in favor of fixed bottom tab bar */}
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-10">
-        {/* Hero Split + 4-Column KPI Strip */}
-        <section aria-label="Study Overview" className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-            {/* Hero Copy */}
-            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 sm:p-8 flex flex-col justify-between gap-6">
-              <div className="space-y-3">
-                <p className="text-xs font-medium text-slate-500">
-                  Bangla & English Companion · Goethe A1 to A2 Path
-                </p>
-                <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-semibold tracking-tight text-slate-900 leading-[1.15] text-balance">
-                  German A1 to A2 Guide for Bangladeshi Learners
-                </h1>
-                <p className="text-base text-slate-600 leading-relaxed max-w-2xl">
-                  একদম শূন্য (A1.1) থেকে ইন্টারমিডিয়েট-পূর্ব (A2.2) পর্যন্ত বাংলা ও ইংরেজি সাবটাইটেলসহ জার্মান অডিও লেসন, স্পিচ-টু-অ্যাকুরেসি চেকার, গ্রামার ও ভোকাবুলারি।
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('audio')}
-                  className="min-h-[44px] px-5 py-2.5 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Listen to Audio Lessons
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('pronunciation')}
-                  className="min-h-[44px] px-5 py-2.5 bg-white text-slate-800 border border-slate-200 text-sm font-medium rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Check Pronunciation
-                </button>
-              </div>
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-8 sm:space-y-10">
+        {/* Hero Intro + 4-Column KPI Strip */}
+        <section aria-label="Study Overview" className="space-y-5">
+          <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 flex flex-col gap-5">
+            <div className="space-y-2.5">
+              <p className="text-xs font-medium text-slate-500">
+                Bangla & English Companion · Goethe A1 to A2 Path
+              </p>
+              <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-900 leading-[1.15] text-balance">
+                German A1 to A2 Guide for Bangladeshi Learners
+              </h1>
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-3xl">
+                একদম শূন্য (A1.1) থেকে ইন্টারমিডিয়েট-পূর্ব (A2.2) পর্যন্ত বাংলা ও ইংরেজি সাবটাইটেলসহ জার্মান অডিও লেসন, স্পিচ-টু-অ্যাকুরেসি চেকার, গ্রামার ও ভোকাবুলারি।
+              </p>
             </div>
 
-            {/* Hero Editorial Photograph with Zero-Broken-Image Fallback */}
-            <div className="lg:col-span-5 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 min-h-[240px]">
-              {!heroImgFailed ? (
-                <img
-                  src={heroStudyDeskImg}
-                  alt="Minimalist German study desk with grammar notebook beside a sunny window"
-                  referrerPolicy="no-referrer"
-                  onError={() => setHeroImgFailed(true)}
-                  className="w-full h-full lg:h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full min-h-[240px] bg-gradient-to-br from-slate-100 via-slate-50 to-[#EFF6FF] flex flex-col items-center justify-center p-6 text-center gap-3">
-                  <BookOpen className="w-10 h-10 text-[#1D4ED8]" aria-hidden="true" />
-                  <p className="text-sm font-semibold text-slate-900">
-                    Deutsch A1 → A2 Study Workspace
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Audio Lessons · Bangla & English Subtitles · Pronunciation Accuracy
-                  </p>
-                </div>
-              )}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => selectTab('audio', true)}
+                className="min-h-[44px] px-5 py-2.5 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Headphones className="w-4 h-4" aria-hidden="true" />
+                অডিও লেসন শুনুন
+              </button>
+              <button
+                type="button"
+                onClick={() => selectTab('pronunciation', true)}
+                className="min-h-[44px] px-5 py-2.5 bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE] text-sm font-medium rounded-lg hover:bg-blue-100/70 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Mic className="w-4 h-4" aria-hidden="true" />
+                উচ্চারণ চেক করুন
+              </button>
+              <button
+                type="button"
+                onClick={() => selectTab('lessons', true)}
+                className="min-h-[44px] px-4 py-2.5 bg-white text-slate-800 border border-slate-200 text-sm font-medium rounded-lg hover:bg-slate-50 transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <BookOpen className="w-4 h-4" aria-hidden="true" />
+                ধাপে ধাপে লেসন
+              </button>
             </div>
           </div>
 
@@ -334,6 +306,7 @@ export default function App() {
         </section>
 
         {/* Active Study Module */}
+        <div ref={workspaceRef} className="scroll-mt-20">
         {activeTab === 'lessons' && (
           <RoadmapLessons
             completedLessons={completedLessons}
@@ -381,6 +354,7 @@ export default function App() {
         )}
 
         {activeTab === 'resources' && <ResourcesTips />}
+        </div>
       </main>
 
       <footer className="border-t border-slate-200 bg-white mt-12">
@@ -389,28 +363,28 @@ export default function App() {
           <div className="flex items-center gap-4">
             <button
               type="button"
-              onClick={() => setActiveTab('lessons')}
+              onClick={() => selectTab('lessons', true)}
               className="hover:text-slate-900 cursor-pointer"
             >
               Lessons
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('audio')}
+              onClick={() => selectTab('audio', true)}
               className="hover:text-slate-900 cursor-pointer"
             >
               Audio
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('pronunciation')}
+              onClick={() => selectTab('pronunciation', true)}
               className="hover:text-slate-900 cursor-pointer"
             >
               Pronunciation
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('resources')}
+              onClick={() => selectTab('resources', true)}
               className="hover:text-slate-900 cursor-pointer"
             >
               Official Links
@@ -418,6 +392,40 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {/* Ergonomic Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-xs border-t border-slate-200 px-1 py-1 grid grid-cols-5 gap-1"
+      >
+        {(
+          [
+            { id: 'audio', label: 'Audio', icon: Headphones },
+            { id: 'pronunciation', label: 'Speak', icon: Mic },
+            { id: 'lessons', label: 'Lessons', icon: BookOpen },
+            { id: 'practice', label: 'Practice', icon: Layers },
+            { id: 'resources', label: 'Guide', icon: Compass },
+          ] as const
+        ).map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => selectTab(item.id, true)}
+              className={`min-h-[48px] py-1 px-1 rounded-lg flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                isActive
+                  ? 'text-[#1D4ED8] bg-[#EFF6FF]'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="truncate max-w-full">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
       <OfflineIndicator />
     </div>
   );
